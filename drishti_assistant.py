@@ -654,7 +654,7 @@ class LLMClient:
     """Tiny HTTP client for Groq (primary) and Gemini (backup). Needs only the `requests` package."""
 
     def __init__(self, groq_key="", gemini_key="", groq_models=None, gemini_models=None,
-                 max_calls=40, daily_cap=800, timeout=15, total_timeout=40):
+                 max_calls=40, daily_cap=800, timeout=10, total_timeout=20):
         self.groq_key = (groq_key or "").strip()
         self.gemini_key = (gemini_key or "").strip()
         self.groq_models = list(groq_models or DEFAULT_GROQ_MODELS)
