@@ -2561,14 +2561,14 @@ else:
         )
 
     st.caption("🚄 DRISHTI | Safety Branch | Central Railway, Solapur Division")
+
     # ====================== RECURRENCE & ANALYSIS TAB ======================
-# ====================== RECURRENCE & ANALYSIS TAB ======================
     # ====================== RECURRENCE & ANALYSIS TAB ======================
     with tab_recurrence:
         import re
 
-        st.subheader("🔁 Event Recurrence, Asset Tracking & Time Analysis")
-        st.caption("Extracts asset names from **DL FAULT MESSAGE**, uses **timedetails** for exact occurrence timestamps & MTBF gaps, and provides periodic, shift/hourly, Pareto, and anomaly analysis.")
+        st.subheader("🔁 Event Recurrence, Asset Interpretation & Time Analysis")
+        st.caption("Interprets asset/equipment names from **DL FAULT MESSAGE**, uses **timedetails** for exact occurrence timestamps & MTBF gaps, and provides periodic, shift/hourly, Pareto, and anomaly analysis.")
 
         if filtered_df.empty or 'DATE' not in filtered_df.columns:
             st.warning("No dated records available for recurrence analysis under the current filters.")
@@ -2595,9 +2595,7 @@ else:
                     if tcol is None:
                         return df_in['DATE']
                     raw_t = df_in[tcol].astype(str).str.strip()
-                    # Extract HH:MM(:SS) with optional AM/PM from timedetails
                     ext = raw_t.str.extract(r'(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp][Mm])?)')[0]
-                    # If regex didn't match, try full string (e.g., if already timestamp)
                     t_candidate = ext.fillna(raw_t)
                     parsed_time = pd.to_datetime(t_candidate, errors='coerce')
                     valid_mask = parsed_time.notna()
@@ -2625,39 +2623,98 @@ else:
                     rec_base['EVENT_DATETIME'].dt.strftime('%H:%M:%S')
                 )
 
-                # ---------- 2. Extract Asset Name from `DL FAULT MESSAGE` ----------
-                def _extract_asset_from_dl(msg):
+                # ---------- 2. Interpret Asset Name from `DL FAULT MESSAGE` ----------
+                _NOISE_WORDS = {
+                    "APPEARED", "DROPPED", "PICKED", "PICKEDUP", "FAILED", "FAILURE", "FAIL",
+                    "RESTORED", "NORMAL", "FAULT", "ERROR", "ALARM", "ALERT", "DOWN", "UP",
+                    "OPEN", "CLOSED", "CLOSE", "SET", "RESET", "BLOWN", "FUSED", "FUSE",
+                    "AT", "ON", "IN", "THE", "OF", "FOR", "WITH", "BY", "TO", "FROM", "AND",
+                    "DUE", "HRS", "HR", "TIME", "DATE", "NO", "NUMBER", "IS", "WAS", "NOT",
+                    "WORKING", "DETECTED", "OCCURRED", "REPORTED", "STATUS", "MSG", "MESSAGE"
+                }
+
+                def _interpret_asset_from_dl(msg):
                     if pd.isna(msg) or str(msg).strip() == "":
                         return "Unspecified"
+
                     txt = str(msg).strip().upper()
-                    patterns = [
-                        (r'\b(?:PT|PNT|POINT)\s*[-#:.]?\s*([A-Z]?\d+[A-Z]?(?:/\d+[A-Z]?)?)\b', 'PT-'),
-                        (r'\b(?:TC|T/C|TRK|TRACK)\s*[-#:.]?\s*([A-Z]?\d+[A-Z]?)\b', 'TC-'),
-                        (r'\b(?:SIG|SIGNAL)\s*[-#:.]?\s*([A-Z]?\d+[A-Z]?)\b', 'SIG-'),
-                        (r'\b(?:LC|GATE)\s*[-#:.]?\s*(\d+[A-Z]?)\b', 'LC-'),
-                        (r'\b(?:DAC|SSDAC|MSDAC|BPAC|AC|AXLE)\s*[-#:.]?\s*([A-Z]?\d+[A-Z]?)\b', 'AC-'),
-                        (r'\b(S-\d+[A-Z]?|S\d+[A-Z]?|SH-\d+[A-Z]?|C-\d+[A-Z]?|ADV-\d+|\d{1,4}[A-Z]?T|\d{1,4}[A-B])\b', ''),
+                    # Remove dates & timestamps first so time/date digits aren't misread as assets
+                    txt = re.sub(r'\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b', ' ', txt)
+                    txt = re.sub(r'\b\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?\b', ' ', txt)
+                    txt = re.sub(r'\s+', ' ', txt).strip()
+
+                    # A. Explicit railway asset patterns (Points, Tracks, Signals, Gates, Axle Counters, Power/Telecom)
+                    explicit_patterns = [
+                        # Points & Point Relays (PT 101, POINT 204A/B, 101NWKR, 101NWR, 101RWR, 101WLR)
+                        (r'\b(?:PT|PNT|POINT)\s*(?:NO\.?)?\s*[-#:.]?\s*([A-Z]?\d+[A-Z]?(?:/\d+[A-Z]?)?)\b', 'PT-'),
+                        (r'\b(\d{1,4}[A-Z]?)\s*(?:NWKR|RWKR|NWR|RWR|WLR|WLPR|NWCR|RWCR|POINT|PNT)\b', 'PT-'),
+                        # Track Circuits & Track Relays (TC 101, T/C 01A, 01ATPR, 101TPR, 101TR, 01AT)
+                        (r'\b(?:TC|T/C|TRK|TRACK(?:\s*CKT|\s*CIRCUIT)?)\s*(?:NO\.?)?\s*[-#:.]?\s*([A-Z]?\d+[A-Z]?)\b', 'TC-'),
+                        (r'\b([A-Z]?\d{1,4}[A-Z]?)(?:TPR|TR|T)\b', 'TC-'),
+                        # Signals & Signal Relays (SIG S-12, SIGNAL 104, S-12, S12, SH-4, C-2, A-15, S12 HR)
+                        (r'\b(?:SIG|SIGNAL)\s*(?:NO\.?)?\s*[-#:.]?\s*([A-Z]?\d+[A-Z]?)\b', 'SIG-'),
+                        (r'\b(S-?\d+[A-Z]?|SH-?\d+[A-Z]?|CO-?\d+[A-Z]?|C-?\d+[A-Z]?|ADV-?\d+[A-Z]?)\b', 'SIG-'),
+                        (r'\b([A-Z]?\d{1,4}[A-Z]?)\s*(?:HR|DR|GR|DECR|HECR|RECR|UECR|RGECR|HGECR)\b', 'SIG-'),
+                        # LC Gates (LC-47, LC 59, GATE NO 47)
+                        (r'\b(?:LC|L\.C\.|GATE)\s*(?:NO\.?)?\s*[-#:.]?\s*(\d+[A-Z]?)\b', 'LC-'),
+                        # Axle Counters / Block (DAC-4, SSDAC-1, MSDAC-2, BPAC-1, HASSDAC, AFTAC)
+                        (r'\b(DAC|SSDAC|MSDAC|BPAC|HASSDAC|AFTAC)\s*[-#:.]?\s*([A-Z]?\d+[A-Z]?)\b', 'AC-'),
+                        (r'\b(?:AXLE\s*COUNTER|AC)\s*(?:NO\.?)?\s*[-#:.]?\s*([A-Z]?\d+[A-Z]?)\b', 'AC-'),
+                        # Power, Telecom & EI/Relay/Channel IDs (IPS-1, UPS-2, ELD-1, CH-4, RTU-1, OHE-12)
+                        (r'\b(IPS|UPS|SMPS|ELD|DG|CH|RTU|MUX|EI|UFSBI|VDU|FDI|OFC|BATT|CHARGER|OHE|MAST)\s*[-#:.]?\s*([A-Z]?\d+[A-Z]?)\b', ''),
                     ]
-                    for pat, prefix in patterns:
+
+                    for pat, prefix in explicit_patterns:
                         m = re.search(pat, txt)
                         if m:
-                            return f"{prefix}{m.group(1)}"
+                            if m.lastindex and m.lastindex >= 2:
+                                token = f"{m.group(1)}-{m.group(2)}"
+                            else:
+                                token = m.group(1)
+                            # Avoid double prefix like SIG-S12 -> SIG-S12 is clean, SIG-SIG12 -> avoid
+                            if prefix and not token.startswith(prefix):
+                                return f"{prefix}{token}"
+                            return token
 
-                    # Fallback: standalone 1-4 digit asset ID (skipping HH:MM times and years)
-                    cleaned = re.sub(r'\b\d{1,2}:\d{2}(?::\d{2})?\b', ' ', txt)
-                    for m in re.finditer(r'(?<![A-Z0-9])(\d{1,4}[A-Z]?)(?![A-Z0-9:])', cleaned):
+                    # B. Named subsystems / equipment without a number
+                    named_subsystems = [
+                        "EARTH LEAKAGE", "CRANK HANDLE", "BLOCK INSTRUMENT", "BATTERY CHARGER",
+                        "POWER SUPPLY", "TRACK CIRCUIT", "POINT MACHINE", "SIGNAL LAMP",
+                        "AXLE COUNTER", "LC GATE", "DATA LOGGER", "DATALOGGER", "DG SET",
+                        "UFSBI", "HASSDAC", "SSDAC", "MSDAC", "BPAC", "AFTAC",
+                        "IPS", "UPS", "SMPS", "ELD", "VDU", "OFC", "MUX", "EI", "RTU"
+                    ]
+                    for sub in named_subsystems:
+                        if re.search(r'\b' + re.escape(sub) + r'\b', txt):
+                            return sub
+
+                    # C. Standalone alphanumeric/numeric asset ID (e.g., 101A/B, 204, #12)
+                    for m in re.finditer(r'(?<![A-Z0-9])(\d{1,4}[A-Z]?(?:/\d+[A-Z]?)?)(?![A-Z0-9:])', txt):
                         tok = m.group(1)
-                        if tok.isdigit() and 2015 <= int(tok) <= 2035:
+                        if tok.isdigit() and (2015 <= int(tok) <= 2035 or int(tok) == 0):
                             continue
                         return f"ASSET-{tok}"
+
+                    # D. Normalized fault subject fallback (so valid messages don't become "Unspecified")
+                    words = [re.sub(r'[^A-Z0-9/-]', '', w) for w in txt.split()]
+                    meaningful = [w for w in words if w and w not in _NOISE_WORDS and len(w) > 1]
+                    if meaningful:
+                        return " ".join(meaningful[:3])
+
                     return "Unspecified"
 
                 if 'DL FAULT MESSAGE' in rec_base.columns:
-                    rec_base['ASSET'] = rec_base['DL FAULT MESSAGE'].apply(_extract_asset_from_dl)
+                    rec_base['ASSET'] = rec_base['DL FAULT MESSAGE'].apply(_interpret_asset_from_dl)
                 else:
                     rec_base['ASSET'] = "Unspecified"
 
                 rec_base = rec_base.sort_values('EVENT_DATETIME')
+
+                # Show interpretation coverage so user can verify
+                total_rows_loaded = len(rec_base)
+                unmatched_rows = int((rec_base['ASSET'] == "Unspecified").sum())
+                interpreted_pct = ((total_rows_loaded - unmatched_rows) / total_rows_loaded * 100) if total_rows_loaded else 0.0
+                st.info(f"🧠 **DL Fault Message Interpretation:** Identified specific asset/subject for **{total_rows_loaded - unmatched_rows:,} / {total_rows_loaded:,}** cases (**{interpreted_pct:.1f}%**).")
 
                 # ---------- 3. Controls & Asset Selection ----------
                 rc1, rc2, rc3, rc4 = st.columns([2.2, 1.4, 1.2, 1.4])
@@ -2696,14 +2753,15 @@ else:
                 ac1, ac2 = st.columns([2, 2])
                 with ac1:
                     asset_search = st.text_input(
-                        "🔎 Search Asset (in Asset Name or DL Fault Message)",
-                        placeholder="e.g. PT-101, 101, LC-47, S-12...",
+                        "🔎 Search Asset (in Interpreted Asset or DL Fault Message)",
+                        placeholder="e.g. PT-101, 101, LC-47, S12, ELD...",
                         key="rec_asset_search"
                     )
                 with ac2:
-                    asset_list = sorted([a for a in rec_base['ASSET'].unique() if a != "Unspecified"])
+                    asset_vc = rec_base[rec_base['ASSET'] != "Unspecified"]['ASSET'].value_counts()
+                    asset_list = asset_vc.index.tolist()
                     selected_assets = st.multiselect(
-                        "Select Asset(s) to View All Occurrences",
+                        "Select Asset(s) to View All Occurrences (sorted by frequency)",
                         options=asset_list,
                         default=[],
                         key="rec_asset_multi"
@@ -2790,7 +2848,16 @@ else:
                     for c in group_cols:
                         rec_base[c] = rec_base[c].fillna("Unspecified").astype(str).str.strip()
 
-                    rec_base['OCCURRENCES'] = rec_base.groupby(group_cols)['EVENT_DATETIME'].transform('count')
+                    # Exclude "Unspecified" from recurrence grouping so unrelated blank rows don't lump together
+                    valid_group_mask = ~rec_base[group_cols].isin(["Unspecified", ""]).any(axis=1)
+                    rec_base['OCCURRENCES'] = 0
+                    if valid_group_mask.any():
+                        rec_base.loc[valid_group_mask, 'OCCURRENCES'] = (
+                            rec_base.loc[valid_group_mask]
+                            .groupby(group_cols)['EVENT_DATETIME']
+                            .transform('count')
+                        )
+
                     rec_events = rec_base[rec_base['OCCURRENCES'] >= min_occ].copy()
                     rec_events = rec_events.sort_values(group_cols + ['EVENT_DATETIME'])
                     rec_events['PREV_DT'] = rec_events.groupby(group_cols)['EVENT_DATETIME'].shift(1)
@@ -3070,33 +3137,37 @@ else:
                     with atab_pareto:
                         pareto_options = [c for c in ['ASSET', 'STATION', 'ERROR MAIN CATEGORY', 'JURISDICTION', 'DEPARTMENT', 'DL FAULT MESSAGE'] if c in rec_base.columns]
                         p_col = st.selectbox("Analyze Pareto (80/20) by", pareto_options, key="rec_pareto_col")
-                        pareto_df = rec_base[p_col].fillna("Unspecified").value_counts().reset_index()
+                        pareto_src = rec_base[rec_base[p_col] != "Unspecified"][p_col] if p_col == 'ASSET' else rec_base[p_col].fillna("Unspecified")
+                        pareto_df = pareto_src.value_counts().reset_index()
                         pareto_df.columns = [p_col, 'Cases']
-                        pareto_df['Share (%)'] = (pareto_df['Cases'] / pareto_df['Cases'].sum() * 100).round(1)
-                        pareto_df['Cumulative (%)'] = pareto_df['Share (%)'].cumsum().round(1)
+                        if pareto_df.empty:
+                            st.info("No data available for Pareto analysis.")
+                        else:
+                            pareto_df['Share (%)'] = (pareto_df['Cases'] / pareto_df['Cases'].sum() * 100).round(1)
+                            pareto_df['Cumulative (%)'] = pareto_df['Share (%)'].cumsum().round(1)
 
-                        n_80 = max(1, min(len(pareto_df), int((pareto_df['Cumulative (%)'] < 80.0).sum()) + 1))
-                        pct_items_80 = (n_80 / len(pareto_df) * 100) if len(pareto_df) else 0
-                        st.info(f"📌 **80/20 Insight:** Top **{n_80}** of **{len(pareto_df)}** ({pct_items_80:.1f}%) `{p_col}` entries account for ~80% of all cases.")
+                            n_80 = max(1, min(len(pareto_df), int((pareto_df['Cumulative (%)'] < 80.0).sum()) + 1))
+                            pct_items_80 = (n_80 / len(pareto_df) * 100) if len(pareto_df) else 0
+                            st.info(f"📌 **80/20 Insight:** Top **{n_80}** of **{len(pareto_df)}** ({pct_items_80:.1f}%) `{p_col}` entries account for ~80% of all cases.")
 
-                        p_plot = pareto_df.head(20)
-                        fig_par = go.Figure()
-                        fig_par.add_trace(go.Bar(x=p_plot[p_col], y=p_plot['Cases'], name='Cases', marker_color='#0288d1'))
-                        fig_par.add_trace(go.Scatter(x=p_plot[p_col], y=p_plot['Cumulative (%)'], name='Cumulative %', yaxis='y2', mode='lines+markers', line=dict(color='#d84315', width=3)))
-                        fig_par.add_hline(y=80, line_dash="dot", line_color="#1e8449", yref="y2", annotation_text="80% Threshold")
-                        fig_par.update_layout(
-                            title=f"Pareto Chart — Top 20 by {p_col}",
-                            xaxis_tickangle=-40,
-                            yaxis=dict(title="Cases"),
-                            yaxis2=dict(title="Cumulative %", overlaying='y', side='right', range=[0, 105]),
-                            legend=dict(orientation='h', y=1.12),
-                            height=440,
-                            paper_bgcolor='rgba(0,0,0,0)',
-                            plot_bgcolor='rgba(0,0,0,0)',
-                            font_color='#0d1b2a'
-                        )
-                        st.plotly_chart(fig_par, use_container_width=True)
-                        st.dataframe(pareto_df, use_container_width=True, hide_index=True, height=300)
+                            p_plot = pareto_df.head(20)
+                            fig_par = go.Figure()
+                            fig_par.add_trace(go.Bar(x=p_plot[p_col], y=p_plot['Cases'], name='Cases', marker_color='#0288d1'))
+                            fig_par.add_trace(go.Scatter(x=p_plot[p_col], y=p_plot['Cumulative (%)'], name='Cumulative %', yaxis='y2', mode='lines+markers', line=dict(color='#d84315', width=3)))
+                            fig_par.add_hline(y=80, line_dash="dot", line_color="#1e8449", yref="y2", annotation_text="80% Threshold")
+                            fig_par.update_layout(
+                                title=f"Pareto Chart — Top 20 by {p_col}",
+                                xaxis_tickangle=-40,
+                                yaxis=dict(title="Cases"),
+                                yaxis2=dict(title="Cumulative %", overlaying='y', side='right', range=[0, 105]),
+                                legend=dict(orientation='h', y=1.12),
+                                height=440,
+                                paper_bgcolor='rgba(0,0,0,0)',
+                                plot_bgcolor='rgba(0,0,0,0)',
+                                font_color='#0d1b2a'
+                            )
+                            st.plotly_chart(fig_par, use_container_width=True)
+                            st.dataframe(pareto_df, use_container_width=True, hide_index=True, height=300)
 
                     with atab_dow:
                         dow_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -3117,8 +3188,9 @@ else:
                     with atab_anomaly:
                         z_thresh = st.slider("Z-Score Spike Threshold", 1.5, 3.5, 2.0, 0.25, key="rec_z_thresh")
                         anom_group = st.selectbox("Detect Spikes Across", [c for c in ['STATION', 'ASSET', 'ERROR MAIN CATEGORY', 'DEPARTMENT'] if c in rec_base.columns], key="rec_anom_grp")
+                        anom_src = rec_base[rec_base[anom_group] != "Unspecified"] if anom_group == 'ASSET' else rec_base
                         monthly_anom = (
-                            rec_base.assign(Month=rec_base['EVENT_DATETIME'].dt.to_period('M').astype(str))
+                            anom_src.assign(Month=anom_src['EVENT_DATETIME'].dt.to_period('M').astype(str))
                             .groupby([anom_group, 'Month'])
                             .size()
                             .reset_index(name='Cases')
