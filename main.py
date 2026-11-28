@@ -2565,14 +2565,21 @@ else:
     # ====================== RECURRENCE & ANALYSIS TAB ======================
     # ====================== RECURRENCE & ANALYSIS TAB ======================
     # ====================== RECURRENCE & ANALYSIS TAB ======================
+    # ====================== RECURRENCE & ANALYSIS TAB ======================
     with tab_recurrence:
-        st.subheader("🔁 Event Recurrence & Periodic Analysis")
-        st.caption("Checks repeated occurrences directly from **DL FAULT MESSAGE** (any asset number, code, or text) and **timedetails**, with periodic, shift/hourly, Pareto, and spike analysis.")
+        st.subheader("🔁 Event Recurrence & Complete Case Log")
+        st.caption("Checks repeated occurrences from **DL FAULT MESSAGE** and **timedetails**, and shows **all** records (repeated, one-off, and blank/missing) so nothing is hidden.")
 
-        if filtered_df.empty or 'DATE' not in filtered_df.columns:
-            st.warning("No dated records available for recurrence analysis under the current filters.")
+        if filtered_df.empty:
+            st.warning("No records available under the current filters.")
+        elif 'DATE' not in filtered_df.columns:
+            st.warning("DATE column is missing from the dataset.")
         else:
+            undated_count = int(filtered_df['DATE'].isna().sum())
             rec_base = filtered_df.dropna(subset=['DATE']).copy()
+
+            if undated_count > 0:
+                st.warning(f"⚠️ **{undated_count:,}** record(s) in the current filter have an invalid/blank `DATE` and cannot be placed on a timeline.")
 
             if rec_base.empty:
                 st.warning("No valid dated records found.")
@@ -2621,22 +2628,18 @@ else:
                     rec_base['EVENT_DATETIME'].dt.strftime('%H:%M:%S')
                 )
 
-                # Clean DL FAULT MESSAGE (normalize only spaces & case, keep exact wording/numbers)
+                # Clean DL FAULT MESSAGE (normalize spaces & case; label blanks explicitly)
                 if 'DL FAULT MESSAGE' in rec_base.columns:
-                    rec_base['DL_MSG_CLEAN'] = (
-                        rec_base['DL FAULT MESSAGE']
-                        .fillna("")
-                        .astype(str)
-                        .str.strip()
-                        .str.replace(r'\s+', ' ', regex=True)
-                        .str.upper()
-                    )
+                    raw_dl = rec_base['DL FAULT MESSAGE'].fillna("").astype(str).str.strip().str.replace(r'\s+', ' ', regex=True)
+                    rec_base['IS_BLANK_MSG'] = raw_dl.isin(["", "nan", "NaN", "None", "NONE", "-", "NA", "N/A"])
+                    rec_base['DL_MSG_CLEAN'] = np.where(rec_base['IS_BLANK_MSG'], "(BLANK DL FAULT MESSAGE)", raw_dl.str.upper())
                 else:
-                    rec_base['DL_MSG_CLEAN'] = ""
+                    rec_base['IS_BLANK_MSG'] = True
+                    rec_base['DL_MSG_CLEAN'] = "(NO DL FAULT MESSAGE COLUMN)"
 
                 rec_base = rec_base.sort_values('EVENT_DATETIME')
 
-                # ---------- 2. Controls & Direct Text / Case Search ----------
+                # ---------- 2. Controls & Search ----------
                 rc1, rc2, rc3, rc4 = st.columns([2.2, 1.4, 1.2, 1.4])
                 with rc1:
                     match_mode = st.selectbox(
@@ -2669,20 +2672,28 @@ else:
                         key="rec_rapid_window"
                     )
 
-                ac1, ac2 = st.columns([2, 2])
+                ac1, ac2, ac3 = st.columns([2, 2, 1.2])
                 with ac1:
                     case_search = st.text_input(
-                        "🔎 Search Any Asset / Number / Text in DL Fault Message",
-                        placeholder="Type any asset number, code, or text (e.g. 101, PT, LC-47, TRACK)...",
+                        "🔎 Search Any Asset / Number / Text",
+                        placeholder="Type any asset, code, station, or text...",
                         key="rec_asset_search"
                     )
                 with ac2:
-                    msg_counts = rec_base[rec_base['DL_MSG_CLEAN'] != ""]['DL_MSG_CLEAN'].value_counts()
+                    msg_counts = rec_base['DL_MSG_CLEAN'].value_counts()
                     selected_msgs = st.multiselect(
-                        "Or Select Specific DL Fault Message(s) to View All Instances",
+                        "Or Select Specific DL Fault Message(s)",
                         options=msg_counts.index.tolist(),
                         default=[],
                         key="rec_msg_multi"
+                    )
+                with ac3:
+                    st.write("")
+                    include_blanks_in_rec = st.checkbox(
+                        "Group blank messages",
+                        value=False,
+                        help="If unchecked, blank DL Fault Messages are shown in the Complete Log as 'Blank Message' instead of being grouped together as a repeat.",
+                        key="rec_include_blanks"
                     )
 
                 filter_active = bool(case_search.strip() or selected_msgs)
@@ -2691,7 +2702,8 @@ else:
                     rec_base = rec_base[
                         rec_base['DL_MSG_CLEAN'].str.lower().str.contains(q, na=False, regex=False) |
                         rec_base.get('REMARKS GIVEN BY S&T', pd.Series("", index=rec_base.index)).astype(str).str.lower().str.contains(q, na=False, regex=False) |
-                        rec_base.get('STATION', pd.Series("", index=rec_base.index)).astype(str).str.lower().str.contains(q, na=False, regex=False)
+                        rec_base.get('STATION', pd.Series("", index=rec_base.index)).astype(str).str.lower().str.contains(q, na=False, regex=False) |
+                        rec_base.get('ERROR MAIN CATEGORY', pd.Series("", index=rec_base.index)).astype(str).str.lower().str.contains(q, na=False, regex=False)
                     ]
                 if selected_msgs:
                     rec_base = rec_base[rec_base['DL_MSG_CLEAN'].isin(selected_msgs)]
@@ -2699,62 +2711,7 @@ else:
                 if rec_base.empty:
                     st.warning("No records match your search/selection.")
                 else:
-                    # ---------- 3. Show All Matching Instances Immediately When Selected/Searched ----------
-                    if filter_active:
-                        st.markdown('<p class="section-header">📌 Matching Occurrence Instances</p>', unsafe_allow_html=True)
-                        inst_view = rec_base.sort_values('EVENT_DATETIME').copy()
-                        grp_inst = ['STATION', 'DL_MSG_CLEAN'] if 'STATION' in inst_view.columns else ['DL_MSG_CLEAN']
-                        inst_view['PREV_DT'] = inst_view.groupby(grp_inst)['EVENT_DATETIME'].shift(1)
-                        inst_view['GAP_HRS'] = ((inst_view['EVENT_DATETIME'] - inst_view['PREV_DT']).dt.total_seconds() / 3600.0).round(1)
-                        inst_view['GAP_DAYS'] = (inst_view['GAP_HRS'] / 24.0).round(1)
-
-                        ak1, ak2, ak3, ak4 = st.columns(4)
-                        ak1.metric("Total Instances", f"{len(inst_view):,}")
-                        ak2.metric("Stations", f"{inst_view['STATION'].nunique() if 'STATION' in inst_view.columns else 0}")
-                        ak3.metric("First Seen", inst_view['EVENT_DATETIME'].min().strftime('%d %b %Y %H:%M') if has_time_data else inst_view['EVENT_DATETIME'].min().strftime('%d %b %Y'))
-                        ak4.metric("Latest Seen", inst_view['EVENT_DATETIME'].max().strftime('%d %b %Y %H:%M') if has_time_data else inst_view['EVENT_DATETIME'].max().strftime('%d %b %Y'))
-
-                        inst_disp = inst_view.copy()
-                        inst_disp['DATE'] = inst_disp['EVENT_DATETIME'].dt.date
-                        inst_disp['TIME'] = inst_disp['TIME_STR']
-                        pref_inst = [
-                            'DATE', 'TIME', 'STATION', 'DEPARTMENT', 'JURISDICTION',
-                            'ERROR MAIN CATEGORY', 'DL FAULT MESSAGE', 'REMARKS GIVEN BY S&T',
-                            'GAP_HRS', 'GAP_DAYS'
-                        ]
-                        if time_col and time_col not in pref_inst:
-                            pref_inst.insert(2, time_col)
-                        st.dataframe(inst_disp[[c for c in pref_inst if c in inst_disp.columns]], use_container_width=True, hide_index=True)
-
-                        if len(inst_view) >= 2:
-                            fig_inst_tl = go.Figure()
-                            fig_inst_tl.add_trace(go.Scatter(
-                                x=inst_view['EVENT_DATETIME'],
-                                y=np.arange(1, len(inst_view) + 1),
-                                mode='lines+markers+text',
-                                text=[
-                                    f"+{h:.1f}h" if (pd.notna(h) and h < 24) else (f"+{h/24:.1f}d" if pd.notna(h) else "1st")
-                                    for h in inst_view['GAP_HRS']
-                                ],
-                                textposition='top center',
-                                marker=dict(size=10, color='#0277bd'),
-                                line=dict(color='#81d4fa', width=2),
-                                customdata=inst_view['DL FAULT MESSAGE'] if 'DL FAULT MESSAGE' in inst_view.columns else None,
-                                hovertemplate="<b>Time:</b> %{x|%d %b %Y %H:%M}<br><b>Instance #:</b> %{y}<br><b>Msg:</b> %{customdata}<extra></extra>"
-                            ))
-                            fig_inst_tl.update_layout(
-                                title="Occurrence Timeline for Selected / Searched Cases",
-                                xaxis_title="Date & Time",
-                                yaxis_title="Cumulative Instances",
-                                height=320,
-                                paper_bgcolor='rgba(0,0,0,0)',
-                                plot_bgcolor='rgba(0,0,0,0)',
-                                font_color='#0d1b2a'
-                            )
-                            st.plotly_chart(fig_inst_tl, use_container_width=True)
-                        st.markdown("---")
-
-                    # ---------- 4. Recurrence Grouping & MTBF ----------
+                    # ---------- 3. Recurrence & Gap Computation Across ALL Rows ----------
                     mode_col_map = {
                         "Station + DL Fault Message": ["STATION", "DL_MSG_CLEAN"],
                         "DL Fault Message (Division-wide)": ["DL_MSG_CLEAN"],
@@ -2764,26 +2721,32 @@ else:
                     group_cols = [c for c in mode_col_map[match_mode] if c in rec_base.columns]
 
                     for c in group_cols:
-                        rec_base[c] = rec_base[c].fillna("").astype(str).str.strip()
+                        rec_base[c] = rec_base[c].fillna("(BLANK)").astype(str).str.strip()
+                        rec_base.loc[rec_base[c] == "", c] = "(BLANK)"
 
-                    # Ignore empty/blank keys so blank rows never falsely group together
-                    valid_group_mask = ~rec_base[group_cols].isin(["", "NAN", "NONE"]).any(axis=1)
-                    rec_base['OCCURRENCES'] = 0
-                    if valid_group_mask.any():
-                        rec_base.loc[valid_group_mask, 'OCCURRENCES'] = (
-                            rec_base.loc[valid_group_mask]
-                            .groupby(group_cols)['EVENT_DATETIME']
-                            .transform('count')
-                        )
+                    rec_base = rec_base.sort_values(group_cols + ['EVENT_DATETIME']).copy()
+                    rec_base['OCCURRENCES'] = rec_base.groupby(group_cols)['EVENT_DATETIME'].transform('count')
+                    rec_base['PREV_DT'] = rec_base.groupby(group_cols)['EVENT_DATETIME'].shift(1)
+                    gap_hours = (rec_base['EVENT_DATETIME'] - rec_base['PREV_DT']).dt.total_seconds() / 3600.0
+                    rec_base['HOURS_SINCE_PREV'] = gap_hours
+                    rec_base['DAYS_SINCE_PREV'] = gap_hours / 24.0
+                    rec_base['IS_RAPID_REPEAT'] = rec_base['DAYS_SINCE_PREV'].notna() & (rec_base['DAYS_SINCE_PREV'] <= rapid_window)
+                    rec_base['EVENT_KEY'] = rec_base[group_cols].agg(' | '.join, axis=1)
 
-                    rec_events = rec_base[rec_base['OCCURRENCES'] >= min_occ].copy()
-                    rec_events = rec_events.sort_values(group_cols + ['EVENT_DATETIME'])
-                    rec_events['PREV_DT'] = rec_events.groupby(group_cols)['EVENT_DATETIME'].shift(1)
-                    gap_hours = (rec_events['EVENT_DATETIME'] - rec_events['PREV_DT']).dt.total_seconds() / 3600.0
-                    rec_events['HOURS_SINCE_PREV'] = gap_hours
-                    rec_events['DAYS_SINCE_PREV'] = gap_hours / 24.0
-                    rec_events['IS_RAPID_REPEAT'] = rec_events['DAYS_SINCE_PREV'].notna() & (rec_events['DAYS_SINCE_PREV'] <= rapid_window)
-                    rec_events['EVENT_KEY'] = rec_events[group_cols].agg(' | '.join, axis=1)
+                    # Classify EVERY row transparently (nothing left behind the curtains)
+                    if include_blanks_in_rec:
+                        is_blank_excluded = pd.Series(False, index=rec_base.index)
+                    else:
+                        is_blank_excluded = rec_base['IS_BLANK_MSG'] & ('DL_MSG_CLEAN' in group_cols)
+
+                    rec_base['IS_RECURRING'] = (~is_blank_excluded) & (rec_base['OCCURRENCES'] >= min_occ)
+                    rec_base['CASE_TYPE'] = np.where(
+                        is_blank_excluded,
+                        "⚠️ Blank Message",
+                        np.where(rec_base['IS_RECURRING'], "🔁 Repeated", "1️⃣ One-Off")
+                    )
+
+                    rec_events = rec_base[rec_base['IS_RECURRING']].copy()
 
                     if period_freq == "Quarterly":
                         rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.to_period('Q').dt.start_time
@@ -2798,28 +2761,63 @@ else:
                         rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.normalize()
                         rec_base['PERIOD_LABEL'] = rec_base['PERIOD_DT'].dt.strftime('%d %b %Y')
 
-                    rec_base['IS_RECURRING'] = rec_base['OCCURRENCES'] >= min_occ
-
-                    # ---------- KPI Row ----------
+                    # ---------- 4. Full Accounting KPIs (100% of filtered data) ----------
                     total_filtered = len(rec_base)
-                    total_rec_cases = len(rec_events)
-                    rec_share = (total_rec_cases / total_filtered * 100) if total_filtered else 0.0
+                    total_rec_cases = int((rec_base['CASE_TYPE'] == "🔁 Repeated").sum())
+                    total_oneoff_cases = int((rec_base['CASE_TYPE'] == "1️⃣ One-Off").sum())
+                    total_blank_cases = int((rec_base['CASE_TYPE'] == "⚠️ Blank Message").sum())
                     unique_rec_groups = rec_events['EVENT_KEY'].nunique() if not rec_events.empty else 0
                     rapid_count = int(rec_events['IS_RAPID_REPEAT'].sum()) if not rec_events.empty else 0
                     avg_mtbf_days = rec_events['DAYS_SINCE_PREV'].mean() if not rec_events.empty else np.nan
-                    same_day_repeats = int((rec_events['HOURS_SINCE_PREV'] < 24).sum()) if not rec_events.empty else 0
 
-                    k1, k2, k3, k4, k5 = st.columns(5)
-                    k1.metric("Repeated Case Groups", f"{unique_rec_groups:,}")
-                    k2.metric("Repeated Cases", f"{total_rec_cases:,}", delta=f"{rec_share:.1f}% of total")
-                    k3.metric(f"Rapid Repeats (≤{rapid_window}d)", f"{rapid_count:,}")
-                    k4.metric("Same-Day (<24h)", f"{same_day_repeats:,}")
-                    k5.metric("Avg Gap / MTBF", f"{avg_mtbf_days:.1f} d" if pd.notna(avg_mtbf_days) else "N/A")
+                    k1, k2, k3, k4, k5, k6 = st.columns(6)
+                    k1.metric("Total Cases", f"{total_filtered:,}")
+                    k2.metric("🔁 Repeated Cases", f"{total_rec_cases:,}", delta=f"{(total_rec_cases/total_filtered*100):.1f}%" if total_filtered else "0%")
+                    k3.metric("1️⃣ One-Off Cases", f"{total_oneoff_cases:,}")
+                    k4.metric("⚠️ Blank Messages", f"{total_blank_cases:,}")
+                    k5.metric(f"Rapid Repeats (≤{rapid_window}d)", f"{rapid_count:,}")
+                    k6.metric("Avg Gap (MTBF)", f"{avg_mtbf_days:.1f} d" if pd.notna(avg_mtbf_days) else "N/A")
 
+                    # ---------- 5. Complete Case Log (Repeated + One-Off + Blank) ----------
                     st.markdown("---")
+                    st.markdown('<p class="section-header">📜 Complete Case Log (All Records — Repeated, One-Off & Blank)</p>', unsafe_allow_html=True)
 
+                    log_filter = st.radio(
+                        "Show in Complete Log",
+                        ["All Records", "🔁 Repeated Only", "1️⃣ One-Off Only", "⚠️ Blank Message Only"],
+                        index=0 if filter_active else 0,
+                        horizontal=True,
+                        key="rec_log_filter"
+                    )
+
+                    log_df = rec_base.copy()
+                    if log_filter == "🔁 Repeated Only":
+                        log_df = log_df[log_df['CASE_TYPE'] == "🔁 Repeated"]
+                    elif log_filter == "1️⃣ One-Off Only":
+                        log_df = log_df[log_df['CASE_TYPE'] == "1️⃣ One-Off"]
+                    elif log_filter == "⚠️ Blank Message Only":
+                        log_df = log_df[log_df['CASE_TYPE'] == "⚠️ Blank Message"]
+
+                    log_disp = log_df.sort_values('EVENT_DATETIME', ascending=False).copy()
+                    log_disp['DATE'] = log_disp['EVENT_DATETIME'].dt.date
+                    log_disp['TIME'] = log_disp['TIME_STR']
+                    log_disp['GAP_HRS'] = log_disp['HOURS_SINCE_PREV'].round(1)
+                    log_disp['GAP_DAYS'] = log_disp['DAYS_SINCE_PREV'].round(1)
+                    pref_log = [
+                        'CASE_TYPE', 'OCCURRENCES', 'DATE', 'TIME', 'STATION', 'DEPARTMENT',
+                        'JURISDICTION', 'ERROR MAIN CATEGORY', 'DL FAULT MESSAGE',
+                        'REMARKS GIVEN BY S&T', 'GAP_HRS', 'GAP_DAYS'
+                    ]
+                    if time_col and time_col not in pref_log:
+                        pref_log.insert(4, time_col)
+                    log_cols = [c for c in pref_log if c in log_disp.columns]
+                    st.caption(f"Showing **{len(log_disp):,}** record(s).")
+                    st.dataframe(log_disp[log_cols], use_container_width=True, hide_index=True, height=340)
+
+                    # ---------- 6. Repeated Cases Summary & Drill-Down ----------
+                    st.markdown("---")
                     if rec_events.empty:
-                        st.info(f"No cases repeated {min_occ} or more times in the selected filter range. Try lowering 'Min Occurrences'.")
+                        st.info(f"No repeated case groups found with ≥ {min_occ} occurrences. All {total_filtered:,} cases are visible in the Complete Case Log above.")
                     else:
                         agg_dict = {
                             'Occurrences': ('EVENT_DATETIME', 'count'),
@@ -2874,8 +2872,7 @@ else:
                             hide_index=True
                         )
 
-                        # Drill-down into any repeated case
-                        st.markdown('<p class="section-header">🔍 Repeated Case Drill-Down (All Instances & Timestamps)</p>', unsafe_allow_html=True)
+                        st.markdown('<p class="section-header">🔍 Repeated Case Drill-Down (Timeline & Instances)</p>', unsafe_allow_html=True)
                         selected_event_key = st.selectbox(
                             "Select a repeated case to inspect every occurrence",
                             options=rec_summary['EVENT_KEY'].tolist(),
@@ -2926,23 +2923,26 @@ else:
                             dcols = [c for c in pref if c in drill_show.columns]
                             st.dataframe(drill_show[dcols], use_container_width=True, hide_index=True, height=360)
 
-                        # ---------- 5. Periodic Recurrence Trend & Heatmap ----------
+                        # ---------- 7. Periodic Recurrence Trend & Heatmap ----------
                         st.markdown("---")
                         st.markdown(f'<p class="section-header">📆 Periodic Recurrence Analysis ({period_freq})</p>', unsafe_allow_html=True)
 
                         periodic = (
-                            rec_base.groupby(['PERIOD_DT', 'PERIOD_LABEL', 'IS_RECURRING'])
+                            rec_base.groupby(['PERIOD_DT', 'PERIOD_LABEL', 'CASE_TYPE'])
                             .size()
                             .unstack(fill_value=0)
                             .reset_index()
                             .sort_values('PERIOD_DT')
                         )
-                        if True not in periodic.columns:
-                            periodic[True] = 0
-                        if False not in periodic.columns:
-                            periodic[False] = 0
-                        periodic = periodic.rename(columns={True: 'Repeated Cases', False: 'One-Off Cases'})
-                        periodic['Total Cases'] = periodic['Repeated Cases'] + periodic['One-Off Cases']
+                        for col_ct in ["🔁 Repeated", "1️⃣ One-Off", "⚠️ Blank Message"]:
+                            if col_ct not in periodic.columns:
+                                periodic[col_ct] = 0
+                        periodic = periodic.rename(columns={
+                            "🔁 Repeated": "Repeated Cases",
+                            "1️⃣ One-Off": "One-Off Cases",
+                            "⚠️ Blank Message": "Blank Messages"
+                        })
+                        periodic['Total Cases'] = periodic['Repeated Cases'] + periodic['One-Off Cases'] + periodic['Blank Messages']
                         periodic['Recurrence Rate (%)'] = np.where(
                             periodic['Total Cases'] > 0,
                             (periodic['Repeated Cases'] / periodic['Total Cases'] * 100).round(1),
@@ -2954,10 +2954,12 @@ else:
                             fig_per = go.Figure()
                             fig_per.add_trace(go.Bar(x=periodic['PERIOD_LABEL'], y=periodic['Repeated Cases'], name='Repeated Cases', marker_color='#d84315'))
                             fig_per.add_trace(go.Bar(x=periodic['PERIOD_LABEL'], y=periodic['One-Off Cases'], name='One-Off Cases', marker_color='#81d4fa'))
+                            if periodic['Blank Messages'].sum() > 0:
+                                fig_per.add_trace(go.Bar(x=periodic['PERIOD_LABEL'], y=periodic['Blank Messages'], name='Blank Messages', marker_color='#b0bec5'))
                             fig_per.add_trace(go.Scatter(x=periodic['PERIOD_LABEL'], y=periodic['Recurrence Rate (%)'], name='Recurrence Rate (%)', yaxis='y2', mode='lines+markers', line=dict(color='#01579b', width=3)))
                             fig_per.update_layout(
                                 barmode='stack',
-                                title=f"{period_freq} Repeated vs One-Off Cases",
+                                title=f"{period_freq} Repeated vs One-Off vs Blank Cases",
                                 yaxis=dict(title="Cases"),
                                 yaxis2=dict(title="Recurrence Rate (%)", overlaying='y', side='right', range=[0, 105]),
                                 legend=dict(orientation='h', y=1.14),
@@ -2971,17 +2973,16 @@ else:
                         with pcol2:
                             st.markdown("**Periodic Breakdown Table**")
                             st.dataframe(
-                                periodic[['PERIOD_LABEL', 'Total Cases', 'Repeated Cases', 'One-Off Cases', 'Recurrence Rate (%)']]
+                                periodic[['PERIOD_LABEL', 'Total Cases', 'Repeated Cases', 'One-Off Cases', 'Blank Messages', 'Recurrence Rate (%)']]
                                 .rename(columns={'PERIOD_LABEL': 'Period'})
-                                .style.format({'Total Cases': '{:,}', 'Repeated Cases': '{:,}', 'One-Off Cases': '{:,}', 'Recurrence Rate (%)': '{:.1f}%'}),
+                                .style.format({'Total Cases': '{:,}', 'Repeated Cases': '{:,}', 'One-Off Cases': '{:,}', 'Blank Messages': '{:,}', 'Recurrence Rate (%)': '{:.1f}%'}),
                                 use_container_width=True,
                                 hide_index=True,
                                 height=380
                             )
 
                         top_keys = rec_summary['EVENT_KEY'].head(12).tolist()
-                        heat_src = rec_base[rec_base[group_cols].agg(' | '.join, axis=1).isin(top_keys)].copy()
-                        heat_src['EVENT_KEY'] = heat_src[group_cols].agg(' | '.join, axis=1)
+                        heat_src = rec_base[rec_base['EVENT_KEY'].isin(top_keys)].copy()
                         if not heat_src.empty:
                             heat_piv = (
                                 heat_src.groupby(['EVENT_KEY', 'PERIOD_DT', 'PERIOD_LABEL'])
@@ -3002,7 +3003,7 @@ else:
                             fig_hm.update_layout(height=420, paper_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
                             st.plotly_chart(fig_hm, use_container_width=True)
 
-                    # ---------- 6. Additional Analytical Tools ----------
+                    # ---------- 8. Additional Analytical Tools ----------
                     st.markdown("---")
                     st.markdown('<p class="section-header">🧰 Additional Analytical Tools</p>', unsafe_allow_html=True)
 
@@ -3056,10 +3057,9 @@ else:
                                 st.plotly_chart(fig_hdow, use_container_width=True)
 
                     with atab_pareto:
-                        pareto_options = [c for c in ['DL FAULT MESSAGE', 'STATION', 'ERROR MAIN CATEGORY', 'JURISDICTION', 'DEPARTMENT'] if c in rec_base.columns]
+                        pareto_options = [c for c in ['DL_MSG_CLEAN', 'STATION', 'ERROR MAIN CATEGORY', 'JURISDICTION', 'DEPARTMENT'] if c in rec_base.columns]
                         p_col = st.selectbox("Analyze Pareto (80/20) by", pareto_options, key="rec_pareto_col")
-                        pareto_df = rec_base[p_col].fillna("").astype(str).str.strip()
-                        pareto_df = pareto_df[pareto_df != ""].value_counts().reset_index()
+                        pareto_df = rec_base[p_col].fillna("(BLANK)").astype(str).str.strip().value_counts().reset_index()
                         pareto_df.columns = [p_col, 'Cases']
                         if pareto_df.empty:
                             st.info("No data available for Pareto analysis.")
@@ -3140,32 +3140,32 @@ else:
                         else:
                             st.info("DEPARTMENT or ERROR MAIN CATEGORY column not available.")
 
-                    # ---------- 7. Excel Export ----------
+                    # ---------- 9. Excel Export (100% of Cases + Summaries) ----------
                     st.markdown("---")
                     col_re1, col_re2, col_re3 = st.columns([1, 3, 1])
                     with col_re2:
                         rec_out = BytesIO()
                         with pd.ExcelWriter(rec_out, engine='xlsxwriter') as writer:
+                            exp_all = rec_base.copy()
+                            exp_all['DATE'] = exp_all['EVENT_DATETIME'].dt.date
+                            exp_all['TIME'] = exp_all['TIME_STR']
+                            exp_all['HOURS_SINCE_PREV'] = exp_all['HOURS_SINCE_PREV'].round(1)
+                            exp_all['DAYS_SINCE_PREV'] = exp_all['DAYS_SINCE_PREV'].round(1)
+                            write_styled_sheet(
+                                writer,
+                                exp_all.drop(columns=['EVENT_KEY', 'PREV_DT', 'EVENT_DATETIME', 'DL_MSG_CLEAN', 'IS_BLANK_MSG', 'IS_RECURRING', 'PERIOD_DT'], errors='ignore'),
+                                'All_Cases_Log'
+                            )
                             if not rec_events.empty:
                                 write_styled_sheet(writer, rec_summary[[c for c in rec_summary.columns if c != 'EVENT_KEY']], 'Repeated_Cases_Summary')
                                 write_styled_sheet(
                                     writer,
-                                    periodic[['PERIOD_LABEL', 'Total Cases', 'Repeated Cases', 'One-Off Cases', 'Recurrence Rate (%)']].rename(columns={'PERIOD_LABEL': 'Period'}),
+                                    periodic[['PERIOD_LABEL', 'Total Cases', 'Repeated Cases', 'One-Off Cases', 'Blank Messages', 'Recurrence Rate (%)']].rename(columns={'PERIOD_LABEL': 'Period'}),
                                     'Periodic_Analysis'
                                 )
-                                exp_events = rec_events.copy()
-                                exp_events['DATE'] = exp_events['EVENT_DATETIME'].dt.date
-                                exp_events['TIME'] = exp_events['TIME_STR']
-                                exp_events['HOURS_SINCE_PREV'] = exp_events['HOURS_SINCE_PREV'].round(1)
-                                exp_events['DAYS_SINCE_PREV'] = exp_events['DAYS_SINCE_PREV'].round(1)
-                                write_styled_sheet(writer, exp_events.drop(columns=['EVENT_KEY', 'PREV_DT', 'EVENT_DATETIME', 'DL_MSG_CLEAN'], errors='ignore'), 'Repeated_Records')
-                            else:
-                                exp_base = rec_base.copy()
-                                exp_base['DATE'] = exp_base['EVENT_DATETIME'].dt.date
-                                write_styled_sheet(writer, exp_base.drop(columns=['EVENT_DATETIME', 'DL_MSG_CLEAN'], errors='ignore'), 'Matching_Instances')
                         rec_out.seek(0)
                         st.download_button(
-                            label="⬇️ Download Recurrence & Analysis Report (Excel)",
+                            label="⬇️ Download Complete Recurrence & Log Report (Excel)",
                             data=rec_out.getvalue(),
                             file_name=f"DRISHTI_Recurrence_Analysis_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx",
                             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
