@@ -383,6 +383,9 @@ ENGG_ADEN = {
     "LC34": "ADEN/LUR", "LC 34": "ADEN/LUR",
     "LC70": "ADEN/PVR", "LC 70": "ADEN/PVR",
     "LC40": "Sr.ADEN KWV BG", "LC 40": "Sr.ADEN KWV BG",
+    # LC-59 (HGL) and LC-74 (DUD)
+    "LC-59": "ADEN/LUR", "LC59": "ADEN/LUR", "LC 59": "ADEN/LUR",
+    "LC-74": "ADEN S SUR", "LC74": "ADEN S SUR", "LC 74": "ADEN S SUR",
 }
 
 ELECT_G_SSE = {
@@ -417,6 +420,9 @@ ELECT_G_SSE = {
     "LC-34": "SSE/ELECT/LUR", "LC34": "SSE/ELECT/LUR",
     "LC-70": "SSE/ELECT/KWV", "LC70": "SSE/ELECT/KWV",
     "LC-40": "SSE/ELECT/KWV", "LC40": "SSE/ELECT/KWV",
+    # LC-59 (HGL) and LC-74 (DUD)
+    "LC-59": "SSE/ELECT/LUR", "LC59": "SSE/ELECT/LUR",
+    "LC-74": "SSE/ELECT/SUR", "LC74": "SSE/ELECT/SUR",
 }
 
 ELECT_TRD_SSE = {
@@ -451,6 +457,9 @@ ELECT_TRD_SSE = {
     "LC-34": "SSE/TRD/DRSV", "LC34": "SSE/TRD/DRSV",
     "LC-70": "SSE/TRD/KWV", "LC70": "SSE/TRD/KWV",
     "LC-40": "SSE/TRD/KWV", "LC40": "SSE/TRD/KWV",
+    # LC-59 (HGL) and LC-74 (DUD)
+    "LC-59": "SSE/TRD/LUR", "LC59": "SSE/TRD/LUR",
+    "LC-74": "SSE/TRD/DUD", "LC74": "SSE/TRD/DUD",
 }
 
 OPERATING_TI = {
@@ -481,6 +490,9 @@ OPERATING_TI = {
     "LC-34": "TI/LUR", "LC34": "TI/LUR",
     "LC-70": "TI/PVR", "LC70": "TI/PVR",
     "LC-40": "TI/KWV", "LC40": "TI/KWV",
+    # LC-59 (HGL) and LC-74 (DUD)
+    "LC-59": "TI/LUR", "LC59": "TI/LUR",
+    "LC-74": "TI/KLBG", "LC74": "TI/KLBG",
 }
 
 SNT_ADSTE = {
@@ -530,6 +542,9 @@ SNT_ADSTE = {
     "LC-34": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC34": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
     "LC-70": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)", "LC70": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
     "LC-40": "ADSTE/KWV-I (KWV-BRB)", "LC40": "ADSTE/KWV-I (KWV-BRB)",
+    # LC-59 (HGL) and LC-74 (DUD)
+    "LC-59": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC59": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
+    "LC-74": "ADSTE/KLBG (WADI-HG)", "LC74": "ADSTE/KLBG (WADI-HG)",
 }
 
 def get_jurisdiction(station, department):
