@@ -1885,7 +1885,7 @@ else:
 
     st.divider()
 
-tab_overview, tab_forecast, tab_recurrence, tab_map, tab_assistant = st.tabs(
+    tab_overview, tab_forecast, tab_recurrence, tab_map, tab_assistant = st.tabs(
         ["📊 Overview Dashboard", "🔮 Forecast (3 Months)", "🔁 Recurrence & Analysis", "🗺️ Map View", "🤖 Assistant"]
     )
 
