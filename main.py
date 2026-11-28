@@ -2562,24 +2562,126 @@ else:
 
     st.caption("🚄 DRISHTI | Safety Branch | Central Railway, Solapur Division")
     # ====================== RECURRENCE & ANALYSIS TAB ======================
+# ====================== RECURRENCE & ANALYSIS TAB ======================
     with tab_recurrence:
-        st.subheader("🔁 Event Recurrence & Analytical Tools")
-        st.caption("Detects repeating faults, calculates Mean Time Between Failures (MTBF), tracks periodic recurrence trends, and provides Pareto, Day-of-Week, and Spike Anomaly tools.")
+        import re
+
+        st.subheader("🔁 Event Recurrence, Asset Tracking & Time Analysis")
+        st.caption("Identifies recurring assets and faults, tracks exact occurrence timestamps & MTBF gaps (hours/days), and provides Shift/Hourly, Pareto, Day-of-Week, and Anomaly tools.")
 
         if filtered_df.empty or 'DATE' not in filtered_df.columns:
             st.warning("No dated records available for recurrence analysis under the current filters.")
         else:
-            rec_base = filtered_df.dropna(subset=['DATE']).copy().sort_values('DATE')
+            rec_base = filtered_df.dropna(subset=['DATE']).copy()
 
             if rec_base.empty:
                 st.warning("No valid dated records found.")
             else:
-                # ---------- Controls ----------
-                rc1, rc2, rc3, rc4 = st.columns([2.2, 1.5, 1.3, 1.5])
+                # ---------- 1. Resolve Occurrence Timestamp (Date + Time) ----------
+                time_cols = [
+                    c for c in rec_base.columns
+                    if any(k in c.upper() for k in ['TIME', 'OCCURRENCE TIME', 'FAULT TIME', 'TIMING'])
+                ]
+                if time_cols:
+                    tcol = time_cols[0]
+                    combined_dt = pd.to_datetime(
+                        rec_base['DATE'].dt.strftime('%Y-%m-%d') + ' ' + rec_base[tcol].astype(str).str.strip(),
+                        errors='coerce'
+                    )
+                    rec_base['EVENT_DATETIME'] = combined_dt.fillna(rec_base['DATE'])
+                else:
+                    rec_base['EVENT_DATETIME'] = rec_base['DATE']
+                    # If DATE is midnight-only, try extracting HH:MM(:SS) from DL FAULT MESSAGE
+                    has_dt_time = (
+                        (rec_base['EVENT_DATETIME'].dt.hour != 0) |
+                        (rec_base['EVENT_DATETIME'].dt.minute != 0) |
+                        (rec_base['EVENT_DATETIME'].dt.second != 0)
+                    ).any()
+                    if not has_dt_time and 'DL FAULT MESSAGE' in rec_base.columns:
+                        extracted_t = rec_base['DL FAULT MESSAGE'].astype(str).str.extract(r'\b([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\b')
+                        valid_t = extracted_t[0].notna() & extracted_t[1].notna()
+                        if valid_t.any():
+                            t_str = (
+                                extracted_t.loc[valid_t, 0].str.zfill(2) + ':' +
+                                extracted_t.loc[valid_t, 1] + ':' +
+                                extracted_t.loc[valid_t, 2].fillna('00')
+                            )
+                            parsed_t = pd.to_datetime(
+                                rec_base.loc[valid_t, 'DATE'].dt.strftime('%Y-%m-%d') + ' ' + t_str,
+                                errors='coerce'
+                            )
+                            rec_base.loc[valid_t, 'EVENT_DATETIME'] = parsed_t.fillna(rec_base.loc[valid_t, 'DATE'])
+
+                has_time_data = (
+                    (rec_base['EVENT_DATETIME'].dt.hour != 0) |
+                    (rec_base['EVENT_DATETIME'].dt.minute != 0) |
+                    (rec_base['EVENT_DATETIME'].dt.second != 0)
+                ).any()
+
+                rec_base['TIME_STR'] = np.where(
+                    (rec_base['EVENT_DATETIME'].dt.hour == 0) &
+                    (rec_base['EVENT_DATETIME'].dt.minute == 0) &
+                    (rec_base['EVENT_DATETIME'].dt.second == 0),
+                    "—",
+                    rec_base['EVENT_DATETIME'].dt.strftime('%H:%M:%S')
+                )
+
+                # ---------- 2. Extract / Resolve Asset Number ----------
+                explicit_asset_cols = [
+                    c for c in rec_base.columns
+                    if any(k in c.upper() for k in ['ASSET', 'EQUIPMENT', 'POINT NO', 'SIGNAL NO', 'GATE NO', 'TRACK NO'])
+                ]
+
+                def _extract_asset_id(row):
+                    # 1) Use explicit asset column if present and non-empty
+                    for ac in explicit_asset_cols:
+                        val = str(row.get(ac, '')).strip()
+                        if val and val.lower() not in ('nan', 'none', '-', 'na', 'n/a'):
+                            return val.upper()
+
+                    # 2) Extract from DL FAULT MESSAGE, then REMARKS GIVEN BY S&T
+                    text_sources = []
+                    if 'DL FAULT MESSAGE' in row.index and pd.notna(row['DL FAULT MESSAGE']):
+                        text_sources.append(str(row['DL FAULT MESSAGE']))
+                    if 'REMARKS GIVEN BY S&T' in row.index and pd.notna(row['REMARKS GIVEN BY S&T']):
+                        text_sources.append(str(row['REMARKS GIVEN BY S&T']))
+
+                    patterns = [
+                        (r'\b(?:PT|PNT|POINT)\s*[-#:]?\s*([A-Z]?\d+[A-Z]?(?:/\d+[A-Z]?)?)\b', 'PT-'),
+                        (r'\b(?:TC|T/C|TRK|TRACK)\s*[-#:]?\s*([A-Z]?\d+[A-Z]?)\b', 'TC-'),
+                        (r'\b(?:SIG|SIGNAL)\s*[-#:]?\s*([A-Z]?\d+[A-Z]?)\b', 'SIG-'),
+                        (r'\b(?:LC|GATE)\s*[-#:]?\s*(\d+[A-Z]?)\b', 'LC-'),
+                        (r'\b(?:DAC|SSDAC|MSDAC|AC|AXLE)\s*[-#:]?\s*([A-Z]?\d+[A-Z]?)\b', 'AC-'),
+                        (r'\b(S-\d+[A-Z]?|SH-\d+[A-Z]?|C-\d+[A-Z]?|\d{1,4}[A-Z]?T|\d{1,4}[A-B])\b', ''),
+                    ]
+                    for txt in text_sources:
+                        up = txt.upper()
+                        for pat, prefix in patterns:
+                            m = re.search(pat, up)
+                            if m:
+                                return f"{prefix}{m.group(1)}"
+
+                    # 3) Fallback: standalone 1-4 digit asset number (skipping years & HH:MM times)
+                    for txt in text_sources:
+                        cleaned = re.sub(r'\b\d{1,2}:\d{2}(?::\d{2})?\b', ' ', txt.upper())
+                        for m in re.finditer(r'(?<![A-Z0-9])(\d{1,4}[A-Z]?)(?![A-Z0-9:])', cleaned):
+                            tok = m.group(1)
+                            if tok.isdigit() and 2015 <= int(tok) <= 2035:
+                                continue
+                            return f"ASSET-{tok}"
+                    return "Unspecified"
+
+                rec_base['ASSET_NO'] = rec_base.apply(_extract_asset_id, axis=1)
+                rec_base = rec_base.sort_values('EVENT_DATETIME')
+
+                # ---------- 3. Controls & Quick Asset Search ----------
+                rc1, rc2, rc3, rc4 = st.columns([2.2, 1.4, 1.2, 1.4])
                 with rc1:
                     match_mode = st.selectbox(
                         "Define Recurring Event By",
                         [
+                            "Station + Asset No",
+                            "Station + Asset No + Error",
                             "Station + Error Main Category",
                             "Station + DL Fault Message",
                             "Station + Error + Fault Message",
@@ -2607,7 +2709,34 @@ else:
                         key="rec_rapid_window"
                     )
 
+                ac1, ac2 = st.columns([2, 2])
+                with ac1:
+                    asset_search = st.text_input(
+                        "🔎 Filter by Asset Number (optional)",
+                        placeholder="e.g. PT-101, 101, LC-47, S-12...",
+                        key="rec_asset_search"
+                    )
+                with ac2:
+                    asset_list = sorted([a for a in rec_base['ASSET_NO'].unique() if a != "Unspecified"])
+                    selected_assets = st.multiselect(
+                        "Or pick specific Asset(s)",
+                        options=asset_list,
+                        default=[],
+                        key="rec_asset_multi"
+                    )
+
+                if asset_search.strip():
+                    q_asset = asset_search.strip().lower()
+                    rec_base = rec_base[
+                        rec_base['ASSET_NO'].str.lower().str.contains(q_asset, na=False) |
+                        rec_base.get('DL FAULT MESSAGE', pd.Series("", index=rec_base.index)).astype(str).str.lower().str.contains(q_asset, na=False)
+                    ]
+                if selected_assets:
+                    rec_base = rec_base[rec_base['ASSET_NO'].isin(selected_assets)]
+
                 mode_col_map = {
+                    "Station + Asset No": ["STATION", "ASSET_NO"],
+                    "Station + Asset No + Error": ["STATION", "ASSET_NO", "ERROR MAIN CATEGORY"],
                     "Station + Error Main Category": ["STATION", "ERROR MAIN CATEGORY"],
                     "Station + DL Fault Message": ["STATION", "DL FAULT MESSAGE"],
                     "Station + Error + Fault Message": ["STATION", "ERROR MAIN CATEGORY", "DL FAULT MESSAGE"],
@@ -2615,36 +2744,37 @@ else:
                 }
                 group_cols = [c for c in mode_col_map[match_mode] if c in rec_base.columns]
 
-                if not group_cols:
+                if rec_base.empty:
+                    st.warning("No records match the selected asset filter.")
+                elif not group_cols:
                     st.error("Required columns for the selected recurrence mode are missing from the dataset.")
                 else:
-                    # Clean missing values in grouping columns so groups stay valid
                     for c in group_cols:
                         rec_base[c] = rec_base[c].fillna("Unspecified").astype(str).str.strip()
 
-                    # Compute occurrence counts and inter-arrival gaps (MTBF)
-                    rec_base['OCCURRENCES'] = rec_base.groupby(group_cols)['DATE'].transform('count')
+                    # Compute exact time-aware occurrence gaps
+                    rec_base['OCCURRENCES'] = rec_base.groupby(group_cols)['EVENT_DATETIME'].transform('count')
                     rec_events = rec_base[rec_base['OCCURRENCES'] >= min_occ].copy()
-                    rec_events = rec_events.sort_values(group_cols + ['DATE'])
-                    rec_events['PREV_DATE'] = rec_events.groupby(group_cols)['DATE'].shift(1)
-                    rec_events['DAYS_SINCE_PREV'] = (rec_events['DATE'] - rec_events['PREV_DATE']).dt.total_seconds() / 86400.0
+                    rec_events = rec_events.sort_values(group_cols + ['EVENT_DATETIME'])
+                    rec_events['PREV_DT'] = rec_events.groupby(group_cols)['EVENT_DATETIME'].shift(1)
+                    gap_hours = (rec_events['EVENT_DATETIME'] - rec_events['PREV_DT']).dt.total_seconds() / 3600.0
+                    rec_events['HOURS_SINCE_PREV'] = gap_hours
+                    rec_events['DAYS_SINCE_PREV'] = gap_hours / 24.0
                     rec_events['IS_RAPID_REPEAT'] = rec_events['DAYS_SINCE_PREV'].notna() & (rec_events['DAYS_SINCE_PREV'] <= rapid_window)
                     rec_events['EVENT_KEY'] = rec_events[group_cols].agg(' | '.join, axis=1)
 
                     # Period label helper
-                    freq_map = {"Daily": "D", "Weekly": "W-MON", "Monthly": "MS", "Quarterly": "QS"}
-                    sel_freq = freq_map[period_freq]
                     if period_freq == "Quarterly":
-                        rec_base['PERIOD_DT'] = rec_base['DATE'].dt.to_period('Q').dt.start_time
-                        rec_base['PERIOD_LABEL'] = rec_base['DATE'].dt.to_period('Q').astype(str)
+                        rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.to_period('Q').dt.start_time
+                        rec_base['PERIOD_LABEL'] = rec_base['EVENT_DATETIME'].dt.to_period('Q').astype(str)
                     elif period_freq == "Monthly":
-                        rec_base['PERIOD_DT'] = rec_base['DATE'].dt.to_period('M').dt.start_time
-                        rec_base['PERIOD_LABEL'] = rec_base['DATE'].dt.strftime('%b %Y')
+                        rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.to_period('M').dt.start_time
+                        rec_base['PERIOD_LABEL'] = rec_base['EVENT_DATETIME'].dt.strftime('%b %Y')
                     elif period_freq == "Weekly":
-                        rec_base['PERIOD_DT'] = rec_base['DATE'].dt.to_period('W-MON').dt.start_time
+                        rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.to_period('W-MON').dt.start_time
                         rec_base['PERIOD_LABEL'] = rec_base['PERIOD_DT'].dt.strftime('%d %b %Y')
                     else:
-                        rec_base['PERIOD_DT'] = rec_base['DATE'].dt.normalize()
+                        rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.normalize()
                         rec_base['PERIOD_LABEL'] = rec_base['PERIOD_DT'].dt.strftime('%d %b %Y')
 
                     rec_base['IS_RECURRING'] = rec_base['OCCURRENCES'] >= min_occ
@@ -2655,17 +2785,20 @@ else:
                     rec_share = (total_rec_cases / total_filtered * 100) if total_filtered else 0.0
                     unique_rec_groups = rec_events['EVENT_KEY'].nunique() if not rec_events.empty else 0
                     rapid_count = int(rec_events['IS_RAPID_REPEAT'].sum()) if not rec_events.empty else 0
-                    avg_mtbf = rec_events['DAYS_SINCE_PREV'].mean() if not rec_events.empty else np.nan
+                    avg_mtbf_days = rec_events['DAYS_SINCE_PREV'].mean() if not rec_events.empty else np.nan
+                    same_day_repeats = int((rec_events['HOURS_SINCE_PREV'] < 24).sum()) if not rec_events.empty else 0
 
-                    k1, k2, k3, k4 = st.columns(4)
+                    k1, k2, k3, k4, k5 = st.columns(5)
                     with k1:
-                        st.metric("Recurring Event Groups", f"{unique_rec_groups:,}")
+                        st.metric("Recurring Groups", f"{unique_rec_groups:,}")
                     with k2:
                         st.metric("Recurring Cases", f"{total_rec_cases:,}", delta=f"{rec_share:.1f}% of total")
                     with k3:
                         st.metric(f"Rapid Repeats (≤{rapid_window}d)", f"{rapid_count:,}")
                     with k4:
-                        st.metric("Avg Gap / MTBF", f"{avg_mtbf:.1f} days" if pd.notna(avg_mtbf) else "N/A")
+                        st.metric("Same-Day (<24h)", f"{same_day_repeats:,}")
+                    with k5:
+                        st.metric("Avg Gap / MTBF", f"{avg_mtbf_days:.1f} d" if pd.notna(avg_mtbf_days) else "N/A")
 
                     st.markdown("---")
 
@@ -2674,14 +2807,16 @@ else:
                     else:
                         # Build Recurrence Summary Table
                         agg_dict = {
-                            'Occurrences': ('DATE', 'count'),
-                            'First_Seen': ('DATE', 'min'),
-                            'Last_Seen': ('DATE', 'max'),
+                            'Occurrences': ('EVENT_DATETIME', 'count'),
+                            'First_Seen': ('EVENT_DATETIME', 'min'),
+                            'Last_Seen': ('EVENT_DATETIME', 'max'),
                             'Avg_Gap_Days': ('DAYS_SINCE_PREV', 'mean'),
-                            'Min_Gap_Days': ('DAYS_SINCE_PREV', 'min'),
+                            'Min_Gap_Hrs': ('HOURS_SINCE_PREV', 'min'),
                             'Max_Gap_Days': ('DAYS_SINCE_PREV', 'max'),
                             'Rapid_Repeats': ('IS_RAPID_REPEAT', 'sum'),
                         }
+                        if 'ASSET_NO' not in group_cols:
+                            agg_dict['Top_Asset'] = ('ASSET_NO', lambda x: x.mode().iloc[0] if not x.mode().empty else "Unspecified")
                         if 'DEPARTMENT' in rec_events.columns and 'DEPARTMENT' not in group_cols:
                             agg_dict['Department'] = ('DEPARTMENT', lambda x: x.mode().iloc[0] if not x.mode().empty else "N/A")
                         if 'JURISDICTION' in rec_events.columns and 'JURISDICTION' not in group_cols:
@@ -2696,27 +2831,27 @@ else:
                         rec_summary['EVENT_KEY'] = rec_summary[group_cols].agg(' | '.join, axis=1)
 
                         def _severity_status(row):
-                            if row['Min_Gap_Days'] <= 3 or row['Rapid_Repeats'] >= 3:
-                                return "🔴 Critical Repeater"
-                            if row['Min_Gap_Days'] <= rapid_window:
+                            if row['Min_Gap_Hrs'] <= 24 or row['Rapid_Repeats'] >= 3:
+                                return "🔴 Critical (≤24h / 3+ Rapid)"
+                            if row['Min_Gap_Hrs'] <= rapid_window * 24:
                                 return "🟠 Rapid Repeater"
                             return "🟡 Periodic Repeater"
 
                         rec_summary['Status'] = rec_summary.apply(_severity_status, axis=1)
                         rec_summary['Avg_Gap_Days'] = rec_summary['Avg_Gap_Days'].round(1)
-                        rec_summary['Min_Gap_Days'] = rec_summary['Min_Gap_Days'].round(1)
+                        rec_summary['Min_Gap_Hrs'] = rec_summary['Min_Gap_Hrs'].round(1)
                         rec_summary['Max_Gap_Days'] = rec_summary['Max_Gap_Days'].round(1)
-                        rec_summary['First_Seen'] = rec_summary['First_Seen'].dt.date
-                        rec_summary['Last_Seen'] = rec_summary['Last_Seen'].dt.date
+                        rec_summary['First_Seen'] = rec_summary['First_Seen'].dt.strftime('%d-%b-%Y %H:%M') if has_time_data else rec_summary['First_Seen'].dt.date
+                        rec_summary['Last_Seen'] = rec_summary['Last_Seen'].dt.strftime('%d-%b-%Y %H:%M') if has_time_data else rec_summary['Last_Seen'].dt.date
 
-                        # ---------- 1. Recurring Events Summary & Drill-Down ----------
-                        st.markdown('<p class="section-header">📋 Recurring Events Summary & MTBF</p>', unsafe_allow_html=True)
+                        # ---------- 4. Recurring Events Summary & Drill-Down ----------
+                        st.markdown('<p class="section-header">📋 Recurring Assets & Events Summary (with MTBF)</p>', unsafe_allow_html=True)
                         display_cols = [c for c in rec_summary.columns if c != 'EVENT_KEY']
                         st.dataframe(
                             rec_summary[display_cols].style.format({
                                 'Occurrences': '{:,}',
                                 'Avg_Gap_Days': '{:.1f}',
-                                'Min_Gap_Days': '{:.1f}',
+                                'Min_Gap_Hrs': '{:.1f}',
                                 'Max_Gap_Days': '{:.1f}',
                                 'Rapid_Repeats': '{:,}',
                             }).background_gradient(subset=['Occurrences'], cmap='YlOrRd'),
@@ -2724,34 +2859,42 @@ else:
                             hide_index=True
                         )
 
-                        # Drill-down into a specific recurring event
-                        st.markdown('<p class="section-header">🔍 Event Drill-Down (Chronological History)</p>', unsafe_allow_html=True)
+                        # Drill-down into a specific recurring event / asset
+                        st.markdown('<p class="section-header">🔍 Asset / Event Drill-Down (Exact Date & Time History)</p>', unsafe_allow_html=True)
                         selected_event_key = st.selectbox(
-                            "Select a recurring event to inspect every occurrence",
+                            "Select a recurring asset or event to inspect every occurrence & timestamp",
                             options=rec_summary['EVENT_KEY'].tolist(),
                             key="rec_drilldown_select"
                         )
-                        drill_df = rec_events[rec_events['EVENT_KEY'] == selected_event_key].sort_values('DATE').copy()
+                        drill_df = rec_events[rec_events['EVENT_KEY'] == selected_event_key].sort_values('EVENT_DATETIME').copy()
 
                         dcol1, dcol2 = st.columns([1.4, 1.6])
                         with dcol1:
+                            def _fmt_gap(row):
+                                h = row['HOURS_SINCE_PREV']
+                                if pd.isna(h):
+                                    return "1st"
+                                if h < 24:
+                                    return f"+{h:.1f}h"
+                                return f"+{h/24:.1f}d"
+
                             fig_tl = go.Figure()
                             fig_tl.add_trace(go.Scatter(
-                                x=drill_df['DATE'],
+                                x=drill_df['EVENT_DATETIME'],
                                 y=np.arange(1, len(drill_df) + 1),
                                 mode='lines+markers+text',
-                                text=[f"+{d:.0f}d" if pd.notna(d) else "1st" for d in drill_df['DAYS_SINCE_PREV']],
+                                text=[_fmt_gap(r) for _, r in drill_df.iterrows()],
                                 textposition='top center',
                                 marker=dict(
                                     size=11,
                                     color=['#c62828' if r else '#0277bd' for r in drill_df['IS_RAPID_REPEAT']],
                                 ),
                                 line=dict(color='#81d4fa', width=2),
-                                hovertemplate="<b>Date:</b> %{x|%d %b %Y}<br><b>Occurrence #:</b> %{y}<extra></extra>"
+                                hovertemplate="<b>Timestamp:</b> %{x|%d %b %Y %H:%M}<br><b>Occurrence #:</b> %{y}<extra></extra>"
                             ))
                             fig_tl.update_layout(
                                 title="Occurrence Timeline (Red = Rapid Repeat)",
-                                xaxis_title="Date",
+                                xaxis_title="Date & Time",
                                 yaxis_title="Cumulative Count",
                                 height=360,
                                 paper_bgcolor='rgba(0,0,0,0)',
@@ -2762,13 +2905,19 @@ else:
 
                         with dcol2:
                             drill_show = drill_df.copy()
-                            drill_show['DATE'] = drill_show['DATE'].dt.date
-                            drill_show['DAYS_SINCE_PREV'] = drill_show['DAYS_SINCE_PREV'].round(1)
-                            pref = ['DATE', 'STATION', 'DEPARTMENT', 'JURISDICTION', 'ERROR MAIN CATEGORY', 'DL FAULT MESSAGE', 'REMARKS GIVEN BY S&T', 'DAYS_SINCE_PREV']
+                            drill_show['DATE'] = drill_show['EVENT_DATETIME'].dt.date
+                            drill_show['TIME'] = drill_show['TIME_STR']
+                            drill_show['GAP_HRS'] = drill_show['HOURS_SINCE_PREV'].round(1)
+                            drill_show['GAP_DAYS'] = drill_show['DAYS_SINCE_PREV'].round(1)
+                            pref = [
+                                'DATE', 'TIME', 'STATION', 'ASSET_NO', 'DEPARTMENT',
+                                'JURISDICTION', 'ERROR MAIN CATEGORY', 'DL FAULT MESSAGE',
+                                'REMARKS GIVEN BY S&T', 'GAP_HRS', 'GAP_DAYS'
+                            ]
                             dcols = [c for c in pref if c in drill_show.columns]
                             st.dataframe(drill_show[dcols], use_container_width=True, hide_index=True, height=360)
 
-                        # ---------- 2. Periodic Recurrence Trend & Heatmap ----------
+                        # ---------- 5. Periodic Recurrence Trend & Heatmap ----------
                         st.markdown("---")
                         st.markdown(f'<p class="section-header">📆 Periodic Recurrence Analysis ({period_freq})</p>', unsafe_allow_html=True)
 
@@ -2831,7 +2980,6 @@ else:
                                 height=380
                             )
 
-                        # Periodic Heatmap of Top Recurring Events
                         top_keys = rec_summary['EVENT_KEY'].head(12).tolist()
                         heat_src = rec_base[rec_base[group_cols].agg(' | '.join, axis=1).isin(top_keys)].copy()
                         heat_src['EVENT_KEY'] = heat_src[group_cols].agg(' | '.join, axis=1)
@@ -2851,30 +2999,84 @@ else:
                                 heat_mat,
                                 color_continuous_scale='YlOrRd',
                                 aspect='auto',
-                                labels=dict(x=period_freq, y="Recurring Event", color="Cases"),
-                                title=f"Top 12 Recurring Events × {period_freq} Heatmap"
+                                labels=dict(x=period_freq, y="Recurring Asset / Event", color="Cases"),
+                                title=f"Top 12 Recurring Assets / Events × {period_freq} Heatmap"
                             )
                             fig_hm.update_layout(height=420, paper_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
                             st.plotly_chart(fig_hm, use_container_width=True)
 
-                    # ---------- 3. Additional Analytical Tools ----------
+                    # ---------- 6. Additional Analytical Tools ----------
                     st.markdown("---")
                     st.markdown('<p class="section-header">🧰 Additional Analytical Tools</p>', unsafe_allow_html=True)
 
-                    atab_pareto, atab_dow, atab_anomaly, atab_cross = st.tabs([
-                        "📊 Pareto (80/20)", "📅 Day-of-Week Pattern", "🚨 Spike & Anomaly Detector", "🔀 Dept × Error Cross-Tab"
+                    atab_time, atab_pareto, atab_dow, atab_anomaly, atab_cross = st.tabs([
+                        "⏰ Time-of-Day & Shift", "📊 Pareto (80/20)", "📅 Day-of-Week", "🚨 Spike Detector", "🔀 Dept × Error"
                     ])
 
-                    # Tool A: Pareto 80/20 Analysis
+                    # Tool 1: Time-of-Day & Railway Shift Analysis
+                    with atab_time:
+                        if not has_time_data:
+                            st.info("No time-of-day (HH:MM) values were found in `DATE`, a `TIME` column, or `DL FAULT MESSAGE` for the current selection. Add a `TIME` column or timestamps in `DATE` to enable hourly & shift charts.")
+                        else:
+                            t_df = rec_base[
+                                (rec_base['EVENT_DATETIME'].dt.hour != 0) |
+                                (rec_base['EVENT_DATETIME'].dt.minute != 0) |
+                                (rec_base['EVENT_DATETIME'].dt.second != 0)
+                            ].copy()
+                            t_df['HOUR'] = t_df['EVENT_DATETIME'].dt.hour
+
+                            def _assign_shift(hr):
+                                if 6 <= hr < 14:
+                                    return "Morning (06:00–14:00)"
+                                if 14 <= hr < 22:
+                                    return "Evening (14:00–22:00)"
+                                return "Night (22:00–06:00)"
+
+                            t_df['SHIFT'] = t_df['HOUR'].apply(_assign_shift)
+                            shift_counts = t_df['SHIFT'].value_counts().reindex(
+                                ["Morning (06:00–14:00)", "Evening (14:00–22:00)", "Night (22:00–06:00)"],
+                                fill_value=0
+                            )
+
+                            sc1, sc2, sc3 = st.columns(3)
+                            sc1.metric("🌅 Morning Shift", f"{int(shift_counts.iloc[0]):,}")
+                            sc2.metric("🌆 Evening Shift", f"{int(shift_counts.iloc[1]):,}")
+                            sc3.metric("🌙 Night Shift", f"{int(shift_counts.iloc[2]):,}")
+
+                            tc1, tc2 = st.columns([1.4, 1.4])
+                            with tc1:
+                                hr_counts = t_df.groupby('HOUR').size().reindex(range(24), fill_value=0).reset_index(name='Cases')
+                                hr_counts['Hour_Label'] = hr_counts['HOUR'].apply(lambda h: f"{h:02d}:00")
+                                fig_hr = px.bar(
+                                    hr_counts, x='Hour_Label', y='Cases', text='Cases',
+                                    color='Cases', color_continuous_scale='YlOrRd',
+                                    title="Occurrences by Hour of Day (24h)"
+                                )
+                                fig_hr.update_layout(height=380, xaxis_tickangle=-45, coloraxis_showscale=False, paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+                                st.plotly_chart(fig_hr, use_container_width=True)
+
+                            with tc2:
+                                dow_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+                                t_df['DOW'] = pd.Categorical(t_df['EVENT_DATETIME'].dt.day_name(), categories=dow_order, ordered=True)
+                                hr_dow = t_df.groupby(['DOW', 'HOUR'], observed=False).size().unstack(fill_value=0).reindex(columns=range(24), fill_value=0)
+                                hr_dow.columns = [f"{h:02d}:00" for h in hr_dow.columns]
+                                fig_hdow = px.imshow(
+                                    hr_dow, color_continuous_scale='YlOrRd', aspect='auto',
+                                    labels=dict(x="Hour of Day", y="Day of Week", color="Cases"),
+                                    title="Day of Week × Hour of Day Heatmap"
+                                )
+                                fig_hdow.update_layout(height=380, paper_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+                                st.plotly_chart(fig_hdow, use_container_width=True)
+
+                    # Tool 2: Pareto 80/20 Analysis
                     with atab_pareto:
-                        pareto_options = [c for c in ['STATION', 'ERROR MAIN CATEGORY', 'JURISDICTION', 'DEPARTMENT', 'DL FAULT MESSAGE'] if c in rec_base.columns]
+                        pareto_options = [c for c in ['ASSET_NO', 'STATION', 'ERROR MAIN CATEGORY', 'JURISDICTION', 'DEPARTMENT', 'DL FAULT MESSAGE'] if c in rec_base.columns]
                         p_col = st.selectbox("Analyze Pareto (80/20) by", pareto_options, key="rec_pareto_col")
                         pareto_df = rec_base[p_col].fillna("Unspecified").value_counts().reset_index()
                         pareto_df.columns = [p_col, 'Cases']
                         pareto_df['Share (%)'] = (pareto_df['Cases'] / pareto_df['Cases'].sum() * 100).round(1)
                         pareto_df['Cumulative (%)'] = pareto_df['Share (%)'].cumsum().round(1)
 
-                        n_80 = int((pareto_df['Cumulative (%)'] <= 80.0).sum()) + (1 if (pareto_df['Cumulative (%)'] > 80.0).any() and (pareto_df['Cumulative (%)'] <= 80.0).sum() == 0 else 0)
                         n_80 = max(1, min(len(pareto_df), int((pareto_df['Cumulative (%)'] < 80.0).sum()) + 1))
                         pct_items_80 = (n_80 / len(pareto_df) * 100) if len(pareto_df) else 0
                         st.info(f"📌 **80/20 Insight:** Top **{n_80}** of **{len(pareto_df)}** ({pct_items_80:.1f}%) `{p_col}` entries account for ~80% of all cases.")
@@ -2898,11 +3100,11 @@ else:
                         st.plotly_chart(fig_par, use_container_width=True)
                         st.dataframe(pareto_df, use_container_width=True, hide_index=True, height=300)
 
-                    # Tool B: Day-of-Week Pattern
+                    # Tool 3: Day-of-Week Pattern
                     with atab_dow:
                         dow_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
                         dow_df = rec_base.copy()
-                        dow_df['DayOfWeek'] = pd.Categorical(dow_df['DATE'].dt.day_name(), categories=dow_order, ordered=True)
+                        dow_df['DayOfWeek'] = pd.Categorical(dow_df['EVENT_DATETIME'].dt.day_name(), categories=dow_order, ordered=True)
                         dow_split = st.selectbox(
                             "Break down Day-of-Week by",
                             [c for c in ['DEPARTMENT', 'ERROR MAIN CATEGORY'] if c in dow_df.columns] or ['None'],
@@ -2922,12 +3124,12 @@ else:
                         fig_dow.update_layout(height=400, paper_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
                         st.plotly_chart(fig_dow, use_container_width=True)
 
-                    # Tool C: Spike & Anomaly Detector (Z-Score)
+                    # Tool 4: Spike & Anomaly Detector (Z-Score)
                     with atab_anomaly:
                         z_thresh = st.slider("Z-Score Spike Threshold", 1.5, 3.5, 2.0, 0.25, key="rec_z_thresh")
-                        anom_group = st.selectbox("Detect Spikes Across", [c for c in ['STATION', 'ERROR MAIN CATEGORY', 'DEPARTMENT'] if c in rec_base.columns], key="rec_anom_grp")
+                        anom_group = st.selectbox("Detect Spikes Across", [c for c in ['STATION', 'ASSET_NO', 'ERROR MAIN CATEGORY', 'DEPARTMENT'] if c in rec_base.columns], key="rec_anom_grp")
                         monthly_anom = (
-                            rec_base.assign(Month=rec_base['DATE'].dt.to_period('M').astype(str))
+                            rec_base.assign(Month=rec_base['EVENT_DATETIME'].dt.to_period('M').astype(str))
                             .groupby([anom_group, 'Month'])
                             .size()
                             .reset_index(name='Cases')
@@ -2949,7 +3151,7 @@ else:
                             spikes_disp['Historical Avg'] = spikes_disp['Historical Avg'].round(1)
                             st.dataframe(spikes_disp, use_container_width=True, hide_index=True)
 
-                    # Tool D: Department x Error Cross-Tab
+                    # Tool 5: Department x Error Cross-Tab
                     with atab_cross:
                         if 'DEPARTMENT' in rec_base.columns and 'ERROR MAIN CATEGORY' in rec_base.columns:
                             top_e = rec_base['ERROR MAIN CATEGORY'].value_counts().head(10).index.tolist()
@@ -2959,7 +3161,7 @@ else:
                         else:
                             st.info("DEPARTMENT or ERROR MAIN CATEGORY column not available.")
 
-                    # ---------- 4. Excel Export ----------
+                    # ---------- 7. Excel Export ----------
                     st.markdown("---")
                     col_re1, col_re2, col_re3 = st.columns([1, 3, 1])
                     with col_re2:
@@ -2973,10 +3175,11 @@ else:
                                     'Periodic_Analysis'
                                 )
                                 exp_events = rec_events.copy()
-                                exp_events['DATE'] = exp_events['DATE'].dt.date
-                                exp_events['PREV_DATE'] = exp_events['PREV_DATE'].dt.date
+                                exp_events['DATE'] = exp_events['EVENT_DATETIME'].dt.date
+                                exp_events['TIME'] = exp_events['TIME_STR']
+                                exp_events['HOURS_SINCE_PREV'] = exp_events['HOURS_SINCE_PREV'].round(1)
                                 exp_events['DAYS_SINCE_PREV'] = exp_events['DAYS_SINCE_PREV'].round(1)
-                                write_styled_sheet(writer, exp_events.drop(columns=['EVENT_KEY'], errors='ignore'), 'Recurring_Records')
+                                write_styled_sheet(writer, exp_events.drop(columns=['EVENT_KEY', 'PREV_DT', 'EVENT_DATETIME'], errors='ignore'), 'Recurring_Records')
                             else:
                                 write_styled_sheet(writer, rec_base.head(0), 'No_Recurring_Events')
                         rec_out.seek(0)
