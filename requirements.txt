@@ -1,5 +1,3 @@
-# requirements.txt - Compatible with Streamlit Cloud + Map
-
 streamlit==1.38.0
 pandas==2.2.2
 plotly==5.24.1
@@ -16,6 +14,5 @@ streamlit-folium==0.22.0
 # Optional but safe
 matplotlib==3.9.2
 openrouteservice
-anthropic
-google-generativeai
-google-genai
+statsmodels
+python-pptx
