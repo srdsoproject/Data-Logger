@@ -386,31 +386,6 @@ ENGG_ADEN = {
     # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "ADEN/LUR", "LC59": "ADEN/LUR", "LC 59": "ADEN/LUR",
     "LC-74": "ADEN S SUR", "LC74": "ADEN S SUR", "LC 74": "ADEN S SUR",
-    # Added LC Gates
-    "LC-2": "ADEN/LUR", "LC2": "ADEN/LUR", "LC 2": "ADEN/LUR",
-    "LC-4": "ADEN/LUR", "LC4": "ADEN/LUR", "LC 4": "ADEN/LUR",
-    "LC-5": "ADEN/LUR", "LC5": "ADEN/LUR", "LC 5": "ADEN/LUR",
-    "LC-55": "ADEN/LUR", "LC55": "ADEN/LUR", "LC 55": "ADEN/LUR",
-    "LC-39": "ADEN/LUR", "LC39": "ADEN/LUR", "LC 39": "ADEN/LUR",
-    "LC-36": "ADEN/LUR", "LC36": "ADEN/LUR", "LC 36": "ADEN/LUR",
-    "LC-10": "ADEN/LUR", "LC10": "ADEN/LUR", "LC 10": "ADEN/LUR",
-    "LC-22": "ADEN/PVR", "LC22": "ADEN/PVR", "LC 22": "ADEN/PVR",
-    "LC-24": "ADEN/PVR", "LC24": "ADEN/PVR", "LC 24": "ADEN/PVR",
-    "LC-31": "ADEN/PVR", "LC31": "ADEN/PVR", "LC 31": "ADEN/PVR",
-    "LC-49": "ADEN/PVR", "LC49": "ADEN/PVR", "LC 49": "ADEN/PVR",
-    "LC-19A": "Sr.ADEN KWV BG", "LC19A": "Sr.ADEN KWV BG", "LC 19A": "Sr.ADEN KWV BG",
-    "LC-21": "Sr.ADEN KWV BG", "LC21": "Sr.ADEN KWV BG", "LC 21": "Sr.ADEN KWV BG",
-    "LC-42": "Sr.ADEN KWV BG", "LC42": "Sr.ADEN KWV BG", "LC 42": "Sr.ADEN KWV BG",
-    "LC-1 (HG)": "ADEN S SUR",
-    "LC-60A": "ADEN S SUR", "LC60A": "ADEN S SUR", "LC 60A": "ADEN S SUR",
-    "LC-61": "ADEN S SUR", "LC61": "ADEN S SUR", "LC 61": "ADEN S SUR",
-    "LC-66": "ADEN S SUR", "LC66": "ADEN S SUR", "LC 66": "ADEN S SUR",
-    "LC-2 (SUR)": "Sr.ADEN N SUR",
-    "LC-82": "ADEN KLBG", "LC82": "ADEN KLBG", "LC 82": "ADEN KLBG",
-    "LC-91": "ADEN KLBG", "LC91": "ADEN KLBG", "LC 91": "ADEN KLBG",
-    "LC-1": "ADEN KLBG", "LC1": "ADEN KLBG", "LC 1": "ADEN KLBG",
-    "LC-2 (WADI)": "ADEN KLBG",
-    "LC-3": "ADEN KLBG", "LC3": "ADEN KLBG", "LC 3": "ADEN KLBG",
 }
 
 ELECT_G_SSE = {
@@ -448,31 +423,6 @@ ELECT_G_SSE = {
     # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "SSE/ELECT/LUR", "LC59": "SSE/ELECT/LUR",
     "LC-74": "SSE/ELECT/SUR", "LC74": "SSE/ELECT/SUR",
-    # Added LC Gates
-    "LC-2": "SSE/ELECT/LUR", "LC2": "SSE/ELECT/LUR",
-    "LC-4": "SSE/ELECT/LUR", "LC4": "SSE/ELECT/LUR",
-    "LC-5": "SSE/ELECT/LUR", "LC5": "SSE/ELECT/LUR",
-    "LC-55": "SSE/ELECT/LUR", "LC55": "SSE/ELECT/LUR",
-    "LC-39": "SSE/ELECT/LUR", "LC39": "SSE/ELECT/LUR",
-    "LC-36": "SSE/ELECT/LUR", "LC36": "SSE/ELECT/LUR",
-    "LC-10": "SSE/ELECT/KWV", "LC10": "SSE/ELECT/KWV",
-    "LC-22": "SSE/ELECT/KWV", "LC22": "SSE/ELECT/KWV",
-    "LC-24": "SSE/ELECT/KWV", "LC24": "SSE/ELECT/KWV",
-    "LC-31": "SSE/ELECT/KWV", "LC31": "SSE/ELECT/KWV",
-    "LC-49": "SSE/ELECT/KWV", "LC49": "SSE/ELECT/KWV",
-    "LC-19A": "SSE/ELECT/KWV", "LC19A": "SSE/ELECT/KWV",
-    "LC-21": "SSE/ELECT/KWV", "LC21": "SSE/ELECT/KWV",
-    "LC-42": "SSE/ELECT/KWV", "LC42": "SSE/ELECT/KWV",
-    "LC-1 (HG)": "SSE/ELECT/SUR",
-    "LC-60A": "SSE/ELECT/SUR", "LC60A": "SSE/ELECT/SUR",
-    "LC-61": "SSE/ELECT/SUR", "LC61": "SSE/ELECT/SUR",
-    "LC-66": "SSE/ELECT/SUR", "LC66": "SSE/ELECT/SUR",
-    "LC-2 (SUR)": "SSE/ELECT/SUR",
-    "LC-82": "SSE/ELECT/KLBG", "LC82": "SSE/ELECT/KLBG",
-    "LC-91": "SSE/ELECT/KLBG", "LC91": "SSE/ELECT/KLBG",
-    "LC-1": "SSE/ELECT/KLBG", "LC1": "SSE/ELECT/KLBG",
-    "LC-2 (WADI)": "SSE/ELECT/KLBG",
-    "LC-3": "SSE/ELECT/KLBG", "LC3": "SSE/ELECT/KLBG",
 }
 
 ELECT_TRD_SSE = {
@@ -510,31 +460,6 @@ ELECT_TRD_SSE = {
     # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "SSE/TRD/LUR", "LC59": "SSE/TRD/LUR",
     "LC-74": "SSE/TRD/DUD", "LC74": "SSE/TRD/DUD",
-    # Added LC Gates
-    "LC-2": "SSE/TRD/LUR", "LC2": "SSE/TRD/LUR",
-    "LC-4": "SSE/TRD/LUR", "LC4": "SSE/TRD/LUR",
-    "LC-5": "SSE/TRD/LUR", "LC5": "SSE/TRD/LUR",
-    "LC-55": "SSE/TRD/LUR", "LC55": "SSE/TRD/LUR",
-    "LC-39": "SSE/TRD/DRSV", "LC39": "SSE/TRD/DRSV",
-    "LC-36": "SSE/TRD/DRSV", "LC36": "SSE/TRD/DRSV",
-    "LC-10": "SSE/TRD/BTW", "LC10": "SSE/TRD/BTW",
-    "LC-22": "SSE/TRD/PVR", "LC22": "SSE/TRD/PVR",
-    "LC-24": "SSE/TRD/PVR", "LC24": "SSE/TRD/PVR",
-    "LC-31": "SSE/TRD/SGLA", "LC31": "SSE/TRD/SGLA",
-    "LC-49": "SSE/TRD/SGRE", "LC49": "SSE/TRD/SGRE",
-    "LC-19A": "SSE/TRD/KEU", "LC19A": "SSE/TRD/KEU",
-    "LC-21": "SSE/TRD/KEU", "LC21": "SSE/TRD/KEU",
-    "LC-42": "SSE/TRD/KWV", "LC42": "SSE/TRD/KWV",
-    "LC-1 (HG)": "SSE/TRD/SUR",
-    "LC-60A": "SSE/TRD/SUR", "LC60A": "SSE/TRD/SUR",
-    "LC-61": "SSE/TRD/SUR", "LC61": "SSE/TRD/SUR",
-    "LC-66": "SSE/TRD/SUR", "LC66": "SSE/TRD/SUR",
-    "LC-2 (SUR)": "SSE/TRD/SUR",
-    "LC-82": "JE/TRD/KLBG", "LC82": "JE/TRD/KLBG",
-    "LC-91": "JE/TRD/WADI", "LC91": "JE/TRD/WADI",
-    "LC-1": "JE/TRD/WADI", "LC1": "JE/TRD/WADI",
-    "LC-2 (WADI)": "JE/TRD/WADI",
-    "LC-3": "JE/TRD/WADI", "LC3": "JE/TRD/WADI",
 }
 
 OPERATING_TI = {
@@ -568,31 +493,6 @@ OPERATING_TI = {
     # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "TI/LUR", "LC59": "TI/LUR",
     "LC-74": "TI/KLBG", "LC74": "TI/KLBG",
-    # Added LC Gates
-    "LC-2": "TI/LUR", "LC2": "TI/LUR",
-    "LC-4": "TI/LUR", "LC4": "TI/LUR",
-    "LC-5": "TI/LUR", "LC5": "TI/LUR",
-    "LC-55": "TI/LUR", "LC55": "TI/LUR",
-    "LC-39": "TI/LUR", "LC39": "TI/LUR",
-    "LC-36": "TI/LUR", "LC36": "TI/LUR",
-    "LC-10": "TI/LUR", "LC10": "TI/LUR",
-    "LC-22": "TI/PVR", "LC22": "TI/PVR",
-    "LC-24": "TI/PVR", "LC24": "TI/PVR",
-    "LC-31": "TI/PVR", "LC31": "TI/PVR",
-    "LC-49": "TI/PVR", "LC49": "TI/PVR",
-    "LC-19A": "TI/BGVN", "LC19A": "TI/BGVN",
-    "LC-21": "TI/BGVN", "LC21": "TI/BGVN",
-    "LC-42": "TI/KWV", "LC42": "TI/KWV",
-    "LC-1 (HG)": "TI/SUR/S",
-    "LC-60A": "TI/SUR/S", "LC60A": "TI/SUR/S",
-    "LC-61": "TI/SUR/S", "LC61": "TI/SUR/S",
-    "LC-66": "TI/SUR/S", "LC66": "TI/SUR/S",
-    "LC-2 (SUR)": "TI/SUR/N",
-    "LC-82": "TI/KLBG", "LC82": "TI/KLBG",
-    "LC-91": "TI/WADI", "LC91": "TI/WADI",
-    "LC-1": "TI/WADI", "LC1": "TI/WADI",
-    "LC-2 (WADI)": "TI/WADI",
-    "LC-3": "TI/WADI", "LC3": "TI/WADI",
 }
 
 SNT_ADSTE = {
@@ -645,31 +545,6 @@ SNT_ADSTE = {
     # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC59": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
     "LC-74": "ADSTE/KLBG (WADI-HG)", "LC74": "ADSTE/KLBG (WADI-HG)",
-    # Added LC Gates
-    "LC-2": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC2": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
-    "LC-4": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC4": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
-    "LC-5": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC5": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
-    "LC-55": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC55": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
-    "LC-39": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC39": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
-    "LC-36": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC36": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
-    "LC-10": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC10": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
-    "LC-22": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)", "LC22": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
-    "LC-24": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)", "LC24": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
-    "LC-31": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)", "LC31": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
-    "LC-49": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)", "LC49": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
-    "LC-19A": "ADSTE/KWV-I (KWV-BRB)", "LC19A": "ADSTE/KWV-I (KWV-BRB)",
-    "LC-21": "ADSTE/KWV-I (KWV-BRB)", "LC21": "ADSTE/KWV-I (KWV-BRB)",
-    "LC-42": "ADSTE/KWV-I (KWV-BRB)", "LC42": "ADSTE/KWV-I (KWV-BRB)",
-    "LC-1 (HG)": "ADSTE/KLBG (WADI-HG)",
-    "LC-60A": "ADSTE/KLBG (WADI-HG)", "LC60A": "ADSTE/KLBG (WADI-HG)",
-    "LC-61": "ADSTE/KLBG (WADI-HG)", "LC61": "ADSTE/KLBG (WADI-HG)",
-    "LC-66": "ADSTE/KLBG (WADI-HG)", "LC66": "ADSTE/KLBG (WADI-HG)",
-    "LC-2 (SUR)": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
-    "LC-82": "ADSTE/KLBG (WADI-HG)", "LC82": "ADSTE/KLBG (WADI-HG)",
-    "LC-91": "ADSTE/KLBG (WADI-HG)", "LC91": "ADSTE/KLBG (WADI-HG)",
-    "LC-1": "ADSTE/KLBG (WADI-HG)", "LC1": "ADSTE/KLBG (WADI-HG)",
-    "LC-2 (WADI)": "ADSTE/KLBG (WADI-HG)",
-    "LC-3": "ADSTE/KLBG (WADI-HG)", "LC3": "ADSTE/KLBG (WADI-HG)",
 }
 
 def get_jurisdiction(station, department):
@@ -683,19 +558,11 @@ def get_jurisdiction(station, department):
         stn = "AGDl"
     is_lc = stn.startswith("LC") or stn.startswith("L.C") or stn.startswith("L C")
     if is_lc:
-        m = re.search(r'(\d+)([A-Z]?)', stn)
-        if m:
-            num_part = f"{int(m.group(1))}{m.group(2)}"
-            lc_key  = f"LC-{num_part}"
-            lc_key2 = f"LC{num_part}"
-            extra = ()
-            if lc_key == "LC-1" and ("NTPC" in stn or "HG" in stn):
-                extra = ("LC-1 (HG)",)
-            elif lc_key == "LC-2" and "WADI" in stn:
-                extra = ("LC-2 (WADI)",)
-            elif lc_key == "LC-2" and "SUR" in stn:
-                extra = ("LC-2 (SUR)",)
-            candidates = extra + (lc_key, lc_key2, stn, raw, raw.upper())
+        digits = "".join(ch for ch in stn if ch.isdigit())
+        if digits:
+            lc_key  = f"LC-{int(digits)}"
+            lc_key2 = f"LC{int(digits)}"
+            candidates = (lc_key, lc_key2, stn, raw, raw.upper())
         else:
             candidates = (stn, raw, raw.upper())
     else:
@@ -2102,159 +1969,131 @@ else:
         if filtered_df.empty or 'DATE' not in filtered_df.columns or 'ERROR MAIN CATEGORY' not in filtered_df.columns:
             st.warning("No data available for Monthly Matrix.")
         else:
-            def _normalize_col(series, blank_label="(Blank)"):
-                s = series.fillna("").astype(str).str.strip().str.replace(r'\s+', ' ', regex=True)
-                is_blank = s.str.lower().isin(["", "nan", "none", "null"])
-                s = s.mask(is_blank, blank_label)
-                # Merge case-only duplicates (e.g., "Attended only" vs "ATTENDED ONLY")
-                upper = s.str.upper()
-                canonical_map = (
-                    pd.DataFrame({'raw': s, 'upper': upper})
-                    .groupby('upper')['raw']
-                    .agg(lambda x: x.value_counts().index[0])
-                    .to_dict()
-                )
-                return upper.map(canonical_map)
-
-            undated_matrix_rows = int(filtered_df['DATE'].isna().sum())
             matrix_df = filtered_df.dropna(subset=['DATE']).copy()
+            matrix_df['MonthLabel'] = matrix_df['DATE'].dt.strftime('%B-%Y')
 
-            if undated_matrix_rows > 0:
-                st.warning(f"⚠️ {undated_matrix_rows:,} record(s) have a blank/invalid DATE and are excluded from the monthly matrix.")
+            preferred_errors = [
+                "Emergency Sub Route Cancellation",
+                "Emergency Route Cancellation",
+                "Point Loose Packing",
+                "Signal Flying Back to Danger",
+                "Track Circuit Failure",
+                "Earth Leakage Appeared"
+            ]
 
-            if matrix_df.empty:
-                st.warning("No dated records available for Monthly Matrix.")
+            available_errors = sorted(matrix_df['ERROR MAIN CATEGORY'].dropna().unique().tolist())
+            available_months = sorted(
+                matrix_df['MonthLabel'].unique().tolist(),
+                key=lambda x: pd.to_datetime(x, format='%B-%Y'),
+                reverse=True
+            )
+
+            # ---------- Cleaner Month Selection ----------
+            st.markdown("**Select Months**")
+            month_mode = st.radio(
+                "Month selection mode",
+                options=["Last 6 Months", "Last 12 Months", "All Months", "Custom Select"],
+                index=0,
+                horizontal=True,
+                key="month_mode"
+            )
+
+            if month_mode == "Last 6 Months":
+                selected_months = available_months[:6]
+            elif month_mode == "Last 12 Months":
+                selected_months = available_months[:12]
+            elif month_mode == "All Months":
+                selected_months = available_months
+            else:  # Custom Select
+                selected_months = st.multiselect(
+                    "Choose specific months",
+                    options=available_months,
+                    default=available_months[:6],
+                    key="matrix_months_custom"
+                )
+
+            # ---------- Error Type with "All" option ----------
+            st.markdown("**Select Error Types**")
+            error_mode = st.radio(
+                "Error selection mode",
+                options=["All Important Errors", "All Errors", "Custom Select"],
+                index=0,
+                horizontal=True,
+                key="error_mode"
+            )
+
+            if error_mode == "All Important Errors":
+                selected_errors = [e for e in preferred_errors if e in available_errors]
+                if not selected_errors:
+                    selected_errors = available_errors[:6]
+            elif error_mode == "All Errors":
+                selected_errors = available_errors
+            else:  # Custom Select
+                selected_errors = st.multiselect(
+                    "Choose specific error types",
+                    options=available_errors,
+                    default=[e for e in preferred_errors if e in available_errors] or available_errors[:5],
+                    key="matrix_errors_custom"
+                )
+
+            if selected_months and selected_errors:
+                st.caption(f"Showing **{len(selected_months)} months** × **{len(selected_errors)} error types**")
+
+            if not selected_months or not selected_errors:
+                st.info("Please select at least one Month and one Error Type.")
             else:
-                matrix_df['MonthPeriod'] = matrix_df['DATE'].dt.to_period('M')
-                matrix_df['MonthLabel'] = matrix_df['MonthPeriod'].dt.strftime('%B-%Y')
-                matrix_df['ErrClean'] = _normalize_col(matrix_df['ERROR MAIN CATEGORY'], "(Blank Error)")
+                def clean_dept(x):
+                    x = str(x).upper().strip()
+                    if any(k in x for k in ['S&T', 'SNT', 'SIGNAL']):
+                        return 'S&T'
+                    if any(k in x for k in ['OPTG', 'OPERATING']):
+                        return 'OPTG'
+                    if any(k in x for k in ['ENGG', 'ENGINEERING']):
+                        return 'ENGG'
+                    if any(k in x for k in ['TRD', 'TRACTION', 'OHE']):
+                        return 'TRD'
+                    return 'OTHERS'
 
-                if 'DEPARTMENT' in matrix_df.columns:
-                    matrix_df['DeptClean'] = _normalize_col(matrix_df['DEPARTMENT'], "(Unassigned)")
-                else:
-                    matrix_df['DeptClean'] = "(Unassigned)"
+                matrix_df['DeptClean'] = matrix_df['DEPARTMENT'].apply(clean_dept) if 'DEPARTMENT' in matrix_df.columns else 'OTHERS'
 
-                # Preserve exact chronological order (newest -> oldest)
-                month_lookup = (
-                    matrix_df[['MonthPeriod', 'MonthLabel']]
-                    .drop_duplicates()
-                    .sort_values('MonthPeriod', ascending=False)
-                )
-                available_months = month_lookup['MonthLabel'].tolist()
-                available_errors = sorted(matrix_df['ErrClean'].unique().tolist())
+                final_parts = []
 
-                # Dynamically pull ALL departments present in the database (including "Attended Only", etc.)
-                available_depts = (
-                    matrix_df['DeptClean']
-                    .value_counts()
-                    .index
-                    .tolist()
-                )
-
-                # ---------- Month Selection ----------
-                st.markdown("**Select Months**")
-                month_mode = st.radio(
-                    "Month selection mode",
-                    options=["Last 6 Months", "Last 12 Months", "All Months", "Custom Select"],
-                    index=0,
-                    horizontal=True,
-                    key="month_mode"
-                )
-
-                if month_mode == "Last 6 Months":
-                    matrix_selected_months = available_months[:6]
-                elif month_mode == "Last 12 Months":
-                    matrix_selected_months = available_months[:12]
-                elif month_mode == "All Months":
-                    matrix_selected_months = available_months
-                else:
-                    matrix_selected_months = st.multiselect(
-                        "Choose specific months",
-                        options=available_months,
-                        default=available_months[:6],
-                        key="matrix_months_custom"
-                    )
-
-                # ---------- Error Type Selection (All Errors / Custom Select) ----------
-                st.markdown("**Select Error Types**")
-                error_mode = st.radio(
-                    "Error selection mode",
-                    options=["All Errors", "Custom Select"],
-                    index=0,
-                    horizontal=True,
-                    key="error_mode"
-                )
-
-                if error_mode == "All Errors":
-                    matrix_selected_errors = available_errors
-                else:
-                    matrix_selected_errors = st.multiselect(
-                        "Choose specific error types",
-                        options=available_errors,
-                        default=available_errors[:6],
-                        key="matrix_errors_custom"
-                    )
-
-                if not matrix_selected_months or not matrix_selected_errors:
-                    st.info("Please select at least one Month and one Error Type.")
-                else:
-                    # Keep selected months in newest -> oldest order
-                    ordered_selected_months = [m for m in available_months if m in matrix_selected_months]
-
-                    matrix_sub = matrix_df[
-                        matrix_df['MonthLabel'].isin(ordered_selected_months) &
-                        matrix_df['ErrClean'].isin(matrix_selected_errors)
+                for err in selected_errors:
+                    err_data = matrix_df[
+                        (matrix_df['ERROR MAIN CATEGORY'] == err) &
+                        (matrix_df['MonthLabel'].isin(selected_months))
                     ]
 
-                    # Single-pass aggregation for 100% accurate counts
-                    grouped_counts = (
-                        matrix_sub.groupby(['MonthLabel', 'ErrClean', 'DeptClean'])
-                        .size()
-                        .unstack(fill_value=0)
-                    )
+                    if err_data.empty:
+                        pivot = pd.DataFrame(index=selected_months, columns=['S&T', 'OPTG', 'ENGG', 'TRD', 'OTHERS']).fillna(0)
+                    else:
+                        pivot = (
+                            err_data.groupby(['MonthLabel', 'DeptClean'])
+                            .size()
+                            .unstack(fill_value=0)
+                            .reindex(columns=['S&T', 'OPTG', 'ENGG', 'TRD', 'OTHERS'], fill_value=0)
+                        )
+                        pivot = pivot.reindex(selected_months, fill_value=0)
 
-                    wide_table = pd.DataFrame({'Month': ordered_selected_months})
+                    pivot = pivot.rename(columns={
+                        'S&T': f'{err} - S&T',
+                        'OPTG': f'{err} - OPTG',
+                        'ENGG': f'{err} - ENGG',
+                        'TRD': f'{err} - TRD',
+                        'OTHERS': f'{err} - OTHERS'
+                    })
 
-                    for err in matrix_selected_errors:
-                        if err in grouped_counts.index.get_level_values('ErrClean'):
-                            err_slice = grouped_counts.xs(err, level='ErrClean')
-                            pivot = (
-                                err_slice
-                                .reindex(index=ordered_selected_months, columns=available_depts, fill_value=0)
-                                .fillna(0)
-                                .astype(int)
-                            )
-                        else:
-                            pivot = pd.DataFrame(0, index=ordered_selected_months, columns=available_depts, dtype=int)
+                    pivot.insert(0, f'Month ({err})', pivot.index)
+                    pivot = pivot.reset_index(drop=True)
+                    final_parts.append(pivot)
 
-                        for dept in available_depts:
-                            wide_table[f"{err} - {dept}"] = pivot[dept].values
-
-                        wide_table[f"{err} - Total"] = pivot.sum(axis=1).values
-
-                    # Row-wise Grand Total across all selected errors
-                    err_total_cols = [f"{err} - Total" for err in matrix_selected_errors]
-                    wide_table['Grand Total'] = wide_table[err_total_cols].sum(axis=1).astype(int)
-
-                    # Append bottom TOTAL verification row
-                    numeric_cols = [c for c in wide_table.columns if c != 'Month']
-                    total_row = {'Month': 'TOTAL'}
-                    for c in numeric_cols:
-                        total_row[c] = int(wide_table[c].sum())
-                    wide_table = pd.concat([wide_table, pd.DataFrame([total_row])], ignore_index=True)
-
-                    st.caption(
-                        f"Showing **{len(ordered_selected_months)} month(s)** × "
-                        f"**{len(matrix_selected_errors)} error type(s)** × "
-                        f"**{len(available_depts)} department(s)** ({', '.join(available_depts)})  •  "
-                        f"**Total Cases in Matrix: {len(matrix_sub):,}**"
-                    )
+                if final_parts:
+                    wide_table = pd.concat(final_parts, axis=1)
 
                     st.dataframe(
                         wide_table,
                         use_container_width=True,
-                        hide_index=True,
-                        height=440
+                        height=420
                     )
 
                     csv = wide_table.to_csv(index=False).encode('utf-8')
@@ -2262,8 +2101,7 @@ else:
                         label="⬇️ Download this Matrix (CSV)",
                         data=csv,
                         file_name=f"DRISHTI_Monthly_Matrix_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.csv",
-                        mime="text/csv",
-                        key="matrix_csv_dl"
+                        mime="text/csv"
                     )
         # ====================== ANIMATED TIME SERIES ======================
         st.markdown("---")
