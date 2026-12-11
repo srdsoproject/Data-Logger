@@ -386,6 +386,31 @@ ENGG_ADEN = {
     # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "ADEN/LUR", "LC59": "ADEN/LUR", "LC 59": "ADEN/LUR",
     "LC-74": "ADEN S SUR", "LC74": "ADEN S SUR", "LC 74": "ADEN S SUR",
+    # Added LC Gates
+    "LC-2": "ADEN/LUR", "LC2": "ADEN/LUR", "LC 2": "ADEN/LUR",
+    "LC-4": "ADEN/LUR", "LC4": "ADEN/LUR", "LC 4": "ADEN/LUR",
+    "LC-5": "ADEN/LUR", "LC5": "ADEN/LUR", "LC 5": "ADEN/LUR",
+    "LC-55": "ADEN/LUR", "LC55": "ADEN/LUR", "LC 55": "ADEN/LUR",
+    "LC-39": "ADEN/LUR", "LC39": "ADEN/LUR", "LC 39": "ADEN/LUR",
+    "LC-36": "ADEN/LUR", "LC36": "ADEN/LUR", "LC 36": "ADEN/LUR",
+    "LC-10": "ADEN/LUR", "LC10": "ADEN/LUR", "LC 10": "ADEN/LUR",
+    "LC-22": "ADEN/PVR", "LC22": "ADEN/PVR", "LC 22": "ADEN/PVR",
+    "LC-24": "ADEN/PVR", "LC24": "ADEN/PVR", "LC 24": "ADEN/PVR",
+    "LC-31": "ADEN/PVR", "LC31": "ADEN/PVR", "LC 31": "ADEN/PVR",
+    "LC-49": "ADEN/PVR", "LC49": "ADEN/PVR", "LC 49": "ADEN/PVR",
+    "LC-19A": "Sr.ADEN KWV BG", "LC19A": "Sr.ADEN KWV BG", "LC 19A": "Sr.ADEN KWV BG",
+    "LC-21": "Sr.ADEN KWV BG", "LC21": "Sr.ADEN KWV BG", "LC 21": "Sr.ADEN KWV BG",
+    "LC-42": "Sr.ADEN KWV BG", "LC42": "Sr.ADEN KWV BG", "LC 42": "Sr.ADEN KWV BG",
+    "LC-1 (HG)": "ADEN S SUR",
+    "LC-60A": "ADEN S SUR", "LC60A": "ADEN S SUR", "LC 60A": "ADEN S SUR",
+    "LC-61": "ADEN S SUR", "LC61": "ADEN S SUR", "LC 61": "ADEN S SUR",
+    "LC-66": "ADEN S SUR", "LC66": "ADEN S SUR", "LC 66": "ADEN S SUR",
+    "LC-2 (SUR)": "Sr.ADEN N SUR",
+    "LC-82": "ADEN KLBG", "LC82": "ADEN KLBG", "LC 82": "ADEN KLBG",
+    "LC-91": "ADEN KLBG", "LC91": "ADEN KLBG", "LC 91": "ADEN KLBG",
+    "LC-1": "ADEN KLBG", "LC1": "ADEN KLBG", "LC 1": "ADEN KLBG",
+    "LC-2 (WADI)": "ADEN KLBG",
+    "LC-3": "ADEN KLBG", "LC3": "ADEN KLBG", "LC 3": "ADEN KLBG",
 }
 
 ELECT_G_SSE = {
@@ -423,6 +448,31 @@ ELECT_G_SSE = {
     # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "SSE/ELECT/LUR", "LC59": "SSE/ELECT/LUR",
     "LC-74": "SSE/ELECT/SUR", "LC74": "SSE/ELECT/SUR",
+    # Added LC Gates
+    "LC-2": "SSE/ELECT/LUR", "LC2": "SSE/ELECT/LUR",
+    "LC-4": "SSE/ELECT/LUR", "LC4": "SSE/ELECT/LUR",
+    "LC-5": "SSE/ELECT/LUR", "LC5": "SSE/ELECT/LUR",
+    "LC-55": "SSE/ELECT/LUR", "LC55": "SSE/ELECT/LUR",
+    "LC-39": "SSE/ELECT/LUR", "LC39": "SSE/ELECT/LUR",
+    "LC-36": "SSE/ELECT/LUR", "LC36": "SSE/ELECT/LUR",
+    "LC-10": "SSE/ELECT/KWV", "LC10": "SSE/ELECT/KWV",
+    "LC-22": "SSE/ELECT/KWV", "LC22": "SSE/ELECT/KWV",
+    "LC-24": "SSE/ELECT/KWV", "LC24": "SSE/ELECT/KWV",
+    "LC-31": "SSE/ELECT/KWV", "LC31": "SSE/ELECT/KWV",
+    "LC-49": "SSE/ELECT/KWV", "LC49": "SSE/ELECT/KWV",
+    "LC-19A": "SSE/ELECT/KWV", "LC19A": "SSE/ELECT/KWV",
+    "LC-21": "SSE/ELECT/KWV", "LC21": "SSE/ELECT/KWV",
+    "LC-42": "SSE/ELECT/KWV", "LC42": "SSE/ELECT/KWV",
+    "LC-1 (HG)": "SSE/ELECT/SUR",
+    "LC-60A": "SSE/ELECT/SUR", "LC60A": "SSE/ELECT/SUR",
+    "LC-61": "SSE/ELECT/SUR", "LC61": "SSE/ELECT/SUR",
+    "LC-66": "SSE/ELECT/SUR", "LC66": "SSE/ELECT/SUR",
+    "LC-2 (SUR)": "SSE/ELECT/SUR",
+    "LC-82": "SSE/ELECT/KLBG", "LC82": "SSE/ELECT/KLBG",
+    "LC-91": "SSE/ELECT/KLBG", "LC91": "SSE/ELECT/KLBG",
+    "LC-1": "SSE/ELECT/KLBG", "LC1": "SSE/ELECT/KLBG",
+    "LC-2 (WADI)": "SSE/ELECT/KLBG",
+    "LC-3": "SSE/ELECT/KLBG", "LC3": "SSE/ELECT/KLBG",
 }
 
 ELECT_TRD_SSE = {
@@ -460,6 +510,31 @@ ELECT_TRD_SSE = {
     # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "SSE/TRD/LUR", "LC59": "SSE/TRD/LUR",
     "LC-74": "SSE/TRD/DUD", "LC74": "SSE/TRD/DUD",
+    # Added LC Gates
+    "LC-2": "SSE/TRD/LUR", "LC2": "SSE/TRD/LUR",
+    "LC-4": "SSE/TRD/LUR", "LC4": "SSE/TRD/LUR",
+    "LC-5": "SSE/TRD/LUR", "LC5": "SSE/TRD/LUR",
+    "LC-55": "SSE/TRD/LUR", "LC55": "SSE/TRD/LUR",
+    "LC-39": "SSE/TRD/DRSV", "LC39": "SSE/TRD/DRSV",
+    "LC-36": "SSE/TRD/DRSV", "LC36": "SSE/TRD/DRSV",
+    "LC-10": "SSE/TRD/BTW", "LC10": "SSE/TRD/BTW",
+    "LC-22": "SSE/TRD/PVR", "LC22": "SSE/TRD/PVR",
+    "LC-24": "SSE/TRD/PVR", "LC24": "SSE/TRD/PVR",
+    "LC-31": "SSE/TRD/SGLA", "LC31": "SSE/TRD/SGLA",
+    "LC-49": "SSE/TRD/SGRE", "LC49": "SSE/TRD/SGRE",
+    "LC-19A": "SSE/TRD/KEU", "LC19A": "SSE/TRD/KEU",
+    "LC-21": "SSE/TRD/KEU", "LC21": "SSE/TRD/KEU",
+    "LC-42": "SSE/TRD/KWV", "LC42": "SSE/TRD/KWV",
+    "LC-1 (HG)": "SSE/TRD/SUR",
+    "LC-60A": "SSE/TRD/SUR", "LC60A": "SSE/TRD/SUR",
+    "LC-61": "SSE/TRD/SUR", "LC61": "SSE/TRD/SUR",
+    "LC-66": "SSE/TRD/SUR", "LC66": "SSE/TRD/SUR",
+    "LC-2 (SUR)": "SSE/TRD/SUR",
+    "LC-82": "JE/TRD/KLBG", "LC82": "JE/TRD/KLBG",
+    "LC-91": "JE/TRD/WADI", "LC91": "JE/TRD/WADI",
+    "LC-1": "JE/TRD/WADI", "LC1": "JE/TRD/WADI",
+    "LC-2 (WADI)": "JE/TRD/WADI",
+    "LC-3": "JE/TRD/WADI", "LC3": "JE/TRD/WADI",
 }
 
 OPERATING_TI = {
@@ -493,6 +568,31 @@ OPERATING_TI = {
     # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "TI/LUR", "LC59": "TI/LUR",
     "LC-74": "TI/KLBG", "LC74": "TI/KLBG",
+    # Added LC Gates
+    "LC-2": "TI/LUR", "LC2": "TI/LUR",
+    "LC-4": "TI/LUR", "LC4": "TI/LUR",
+    "LC-5": "TI/LUR", "LC5": "TI/LUR",
+    "LC-55": "TI/LUR", "LC55": "TI/LUR",
+    "LC-39": "TI/LUR", "LC39": "TI/LUR",
+    "LC-36": "TI/LUR", "LC36": "TI/LUR",
+    "LC-10": "TI/LUR", "LC10": "TI/LUR",
+    "LC-22": "TI/PVR", "LC22": "TI/PVR",
+    "LC-24": "TI/PVR", "LC24": "TI/PVR",
+    "LC-31": "TI/PVR", "LC31": "TI/PVR",
+    "LC-49": "TI/PVR", "LC49": "TI/PVR",
+    "LC-19A": "TI/BGVN", "LC19A": "TI/BGVN",
+    "LC-21": "TI/BGVN", "LC21": "TI/BGVN",
+    "LC-42": "TI/KWV", "LC42": "TI/KWV",
+    "LC-1 (HG)": "TI/SUR/S",
+    "LC-60A": "TI/SUR/S", "LC60A": "TI/SUR/S",
+    "LC-61": "TI/SUR/S", "LC61": "TI/SUR/S",
+    "LC-66": "TI/SUR/S", "LC66": "TI/SUR/S",
+    "LC-2 (SUR)": "TI/SUR/N",
+    "LC-82": "TI/KLBG", "LC82": "TI/KLBG",
+    "LC-91": "TI/WADI", "LC91": "TI/WADI",
+    "LC-1": "TI/WADI", "LC1": "TI/WADI",
+    "LC-2 (WADI)": "TI/WADI",
+    "LC-3": "TI/WADI", "LC3": "TI/WADI",
 }
 
 SNT_ADSTE = {
@@ -545,6 +645,31 @@ SNT_ADSTE = {
     # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC59": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
     "LC-74": "ADSTE/KLBG (WADI-HG)", "LC74": "ADSTE/KLBG (WADI-HG)",
+    # Added LC Gates
+    "LC-2": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC2": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
+    "LC-4": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC4": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
+    "LC-5": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC5": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
+    "LC-55": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC55": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
+    "LC-39": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC39": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
+    "LC-36": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC36": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
+    "LC-10": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC10": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
+    "LC-22": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)", "LC22": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
+    "LC-24": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)", "LC24": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
+    "LC-31": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)", "LC31": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
+    "LC-49": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)", "LC49": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
+    "LC-19A": "ADSTE/KWV-I (KWV-BRB)", "LC19A": "ADSTE/KWV-I (KWV-BRB)",
+    "LC-21": "ADSTE/KWV-I (KWV-BRB)", "LC21": "ADSTE/KWV-I (KWV-BRB)",
+    "LC-42": "ADSTE/KWV-I (KWV-BRB)", "LC42": "ADSTE/KWV-I (KWV-BRB)",
+    "LC-1 (HG)": "ADSTE/KLBG (WADI-HG)",
+    "LC-60A": "ADSTE/KLBG (WADI-HG)", "LC60A": "ADSTE/KLBG (WADI-HG)",
+    "LC-61": "ADSTE/KLBG (WADI-HG)", "LC61": "ADSTE/KLBG (WADI-HG)",
+    "LC-66": "ADSTE/KLBG (WADI-HG)", "LC66": "ADSTE/KLBG (WADI-HG)",
+    "LC-2 (SUR)": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
+    "LC-82": "ADSTE/KLBG (WADI-HG)", "LC82": "ADSTE/KLBG (WADI-HG)",
+    "LC-91": "ADSTE/KLBG (WADI-HG)", "LC91": "ADSTE/KLBG (WADI-HG)",
+    "LC-1": "ADSTE/KLBG (WADI-HG)", "LC1": "ADSTE/KLBG (WADI-HG)",
+    "LC-2 (WADI)": "ADSTE/KLBG (WADI-HG)",
+    "LC-3": "ADSTE/KLBG (WADI-HG)", "LC3": "ADSTE/KLBG (WADI-HG)",
 }
 
 def get_jurisdiction(station, department):
@@ -558,11 +683,19 @@ def get_jurisdiction(station, department):
         stn = "AGDl"
     is_lc = stn.startswith("LC") or stn.startswith("L.C") or stn.startswith("L C")
     if is_lc:
-        digits = "".join(ch for ch in stn if ch.isdigit())
-        if digits:
-            lc_key  = f"LC-{int(digits)}"
-            lc_key2 = f"LC{int(digits)}"
-            candidates = (lc_key, lc_key2, stn, raw, raw.upper())
+        m = re.search(r'(\d+)([A-Z]?)', stn)
+        if m:
+            num_part = f"{int(m.group(1))}{m.group(2)}"
+            lc_key  = f"LC-{num_part}"
+            lc_key2 = f"LC{num_part}"
+            extra = ()
+            if lc_key == "LC-1" and ("NTPC" in stn or "HG" in stn):
+                extra = ("LC-1 (HG)",)
+            elif lc_key == "LC-2" and "WADI" in stn:
+                extra = ("LC-2 (WADI)",)
+            elif lc_key == "LC-2" and "SUR" in stn:
+                extra = ("LC-2 (SUR)",)
+            candidates = extra + (lc_key, lc_key2, stn, raw, raw.upper())
         else:
             candidates = (stn, raw, raw.upper())
     else:
