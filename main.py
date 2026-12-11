@@ -1969,131 +1969,159 @@ else:
         if filtered_df.empty or 'DATE' not in filtered_df.columns or 'ERROR MAIN CATEGORY' not in filtered_df.columns:
             st.warning("No data available for Monthly Matrix.")
         else:
+            def _normalize_col(series, blank_label="(Blank)"):
+                s = series.fillna("").astype(str).str.strip().str.replace(r'\s+', ' ', regex=True)
+                is_blank = s.str.lower().isin(["", "nan", "none", "null"])
+                s = s.mask(is_blank, blank_label)
+                # Merge case-only duplicates (e.g., "Attended only" vs "ATTENDED ONLY")
+                upper = s.str.upper()
+                canonical_map = (
+                    pd.DataFrame({'raw': s, 'upper': upper})
+                    .groupby('upper')['raw']
+                    .agg(lambda x: x.value_counts().index[0])
+                    .to_dict()
+                )
+                return upper.map(canonical_map)
+
+            undated_matrix_rows = int(filtered_df['DATE'].isna().sum())
             matrix_df = filtered_df.dropna(subset=['DATE']).copy()
-            matrix_df['MonthLabel'] = matrix_df['DATE'].dt.strftime('%B-%Y')
 
-            preferred_errors = [
-                "Emergency Sub Route Cancellation",
-                "Emergency Route Cancellation",
-                "Point Loose Packing",
-                "Signal Flying Back to Danger",
-                "Track Circuit Failure",
-                "Earth Leakage Appeared"
-            ]
+            if undated_matrix_rows > 0:
+                st.warning(f"⚠️ {undated_matrix_rows:,} record(s) have a blank/invalid DATE and are excluded from the monthly matrix.")
 
-            available_errors = sorted(matrix_df['ERROR MAIN CATEGORY'].dropna().unique().tolist())
-            available_months = sorted(
-                matrix_df['MonthLabel'].unique().tolist(),
-                key=lambda x: pd.to_datetime(x, format='%B-%Y'),
-                reverse=True
-            )
-
-            # ---------- Cleaner Month Selection ----------
-            st.markdown("**Select Months**")
-            month_mode = st.radio(
-                "Month selection mode",
-                options=["Last 6 Months", "Last 12 Months", "All Months", "Custom Select"],
-                index=0,
-                horizontal=True,
-                key="month_mode"
-            )
-
-            if month_mode == "Last 6 Months":
-                selected_months = available_months[:6]
-            elif month_mode == "Last 12 Months":
-                selected_months = available_months[:12]
-            elif month_mode == "All Months":
-                selected_months = available_months
-            else:  # Custom Select
-                selected_months = st.multiselect(
-                    "Choose specific months",
-                    options=available_months,
-                    default=available_months[:6],
-                    key="matrix_months_custom"
-                )
-
-            # ---------- Error Type with "All" option ----------
-            st.markdown("**Select Error Types**")
-            error_mode = st.radio(
-                "Error selection mode",
-                options=["All Important Errors", "All Errors", "Custom Select"],
-                index=0,
-                horizontal=True,
-                key="error_mode"
-            )
-
-            if error_mode == "All Important Errors":
-                selected_errors = [e for e in preferred_errors if e in available_errors]
-                if not selected_errors:
-                    selected_errors = available_errors[:6]
-            elif error_mode == "All Errors":
-                selected_errors = available_errors
-            else:  # Custom Select
-                selected_errors = st.multiselect(
-                    "Choose specific error types",
-                    options=available_errors,
-                    default=[e for e in preferred_errors if e in available_errors] or available_errors[:5],
-                    key="matrix_errors_custom"
-                )
-
-            if selected_months and selected_errors:
-                st.caption(f"Showing **{len(selected_months)} months** × **{len(selected_errors)} error types**")
-
-            if not selected_months or not selected_errors:
-                st.info("Please select at least one Month and one Error Type.")
+            if matrix_df.empty:
+                st.warning("No dated records available for Monthly Matrix.")
             else:
-                def clean_dept(x):
-                    x = str(x).upper().strip()
-                    if any(k in x for k in ['S&T', 'SNT', 'SIGNAL']):
-                        return 'S&T'
-                    if any(k in x for k in ['OPTG', 'OPERATING']):
-                        return 'OPTG'
-                    if any(k in x for k in ['ENGG', 'ENGINEERING']):
-                        return 'ENGG'
-                    if any(k in x for k in ['TRD', 'TRACTION', 'OHE']):
-                        return 'TRD'
-                    return 'OTHERS'
+                matrix_df['MonthPeriod'] = matrix_df['DATE'].dt.to_period('M')
+                matrix_df['MonthLabel'] = matrix_df['MonthPeriod'].dt.strftime('%B-%Y')
+                matrix_df['ErrClean'] = _normalize_col(matrix_df['ERROR MAIN CATEGORY'], "(Blank Error)")
 
-                matrix_df['DeptClean'] = matrix_df['DEPARTMENT'].apply(clean_dept) if 'DEPARTMENT' in matrix_df.columns else 'OTHERS'
+                if 'DEPARTMENT' in matrix_df.columns:
+                    matrix_df['DeptClean'] = _normalize_col(matrix_df['DEPARTMENT'], "(Unassigned)")
+                else:
+                    matrix_df['DeptClean'] = "(Unassigned)"
 
-                final_parts = []
+                # Preserve exact chronological order (newest -> oldest)
+                month_lookup = (
+                    matrix_df[['MonthPeriod', 'MonthLabel']]
+                    .drop_duplicates()
+                    .sort_values('MonthPeriod', ascending=False)
+                )
+                available_months = month_lookup['MonthLabel'].tolist()
+                available_errors = sorted(matrix_df['ErrClean'].unique().tolist())
 
-                for err in selected_errors:
-                    err_data = matrix_df[
-                        (matrix_df['ERROR MAIN CATEGORY'] == err) &
-                        (matrix_df['MonthLabel'].isin(selected_months))
+                # Dynamically pull ALL departments present in the database (including "Attended Only", etc.)
+                available_depts = (
+                    matrix_df['DeptClean']
+                    .value_counts()
+                    .index
+                    .tolist()
+                )
+
+                # ---------- Month Selection ----------
+                st.markdown("**Select Months**")
+                month_mode = st.radio(
+                    "Month selection mode",
+                    options=["Last 6 Months", "Last 12 Months", "All Months", "Custom Select"],
+                    index=0,
+                    horizontal=True,
+                    key="month_mode"
+                )
+
+                if month_mode == "Last 6 Months":
+                    matrix_selected_months = available_months[:6]
+                elif month_mode == "Last 12 Months":
+                    matrix_selected_months = available_months[:12]
+                elif month_mode == "All Months":
+                    matrix_selected_months = available_months
+                else:
+                    matrix_selected_months = st.multiselect(
+                        "Choose specific months",
+                        options=available_months,
+                        default=available_months[:6],
+                        key="matrix_months_custom"
+                    )
+
+                # ---------- Error Type Selection (All Errors / Custom Select) ----------
+                st.markdown("**Select Error Types**")
+                error_mode = st.radio(
+                    "Error selection mode",
+                    options=["All Errors", "Custom Select"],
+                    index=0,
+                    horizontal=True,
+                    key="error_mode"
+                )
+
+                if error_mode == "All Errors":
+                    matrix_selected_errors = available_errors
+                else:
+                    matrix_selected_errors = st.multiselect(
+                        "Choose specific error types",
+                        options=available_errors,
+                        default=available_errors[:6],
+                        key="matrix_errors_custom"
+                    )
+
+                if not matrix_selected_months or not matrix_selected_errors:
+                    st.info("Please select at least one Month and one Error Type.")
+                else:
+                    # Keep selected months in newest -> oldest order
+                    ordered_selected_months = [m for m in available_months if m in matrix_selected_months]
+
+                    matrix_sub = matrix_df[
+                        matrix_df['MonthLabel'].isin(ordered_selected_months) &
+                        matrix_df['ErrClean'].isin(matrix_selected_errors)
                     ]
 
-                    if err_data.empty:
-                        pivot = pd.DataFrame(index=selected_months, columns=['S&T', 'OPTG', 'ENGG', 'TRD', 'OTHERS']).fillna(0)
-                    else:
-                        pivot = (
-                            err_data.groupby(['MonthLabel', 'DeptClean'])
-                            .size()
-                            .unstack(fill_value=0)
-                            .reindex(columns=['S&T', 'OPTG', 'ENGG', 'TRD', 'OTHERS'], fill_value=0)
-                        )
-                        pivot = pivot.reindex(selected_months, fill_value=0)
+                    # Single-pass aggregation for 100% accurate counts
+                    grouped_counts = (
+                        matrix_sub.groupby(['MonthLabel', 'ErrClean', 'DeptClean'])
+                        .size()
+                        .unstack(fill_value=0)
+                    )
 
-                    pivot = pivot.rename(columns={
-                        'S&T': f'{err} - S&T',
-                        'OPTG': f'{err} - OPTG',
-                        'ENGG': f'{err} - ENGG',
-                        'TRD': f'{err} - TRD',
-                        'OTHERS': f'{err} - OTHERS'
-                    })
+                    wide_table = pd.DataFrame({'Month': ordered_selected_months})
 
-                    pivot.insert(0, f'Month ({err})', pivot.index)
-                    pivot = pivot.reset_index(drop=True)
-                    final_parts.append(pivot)
+                    for err in matrix_selected_errors:
+                        if err in grouped_counts.index.get_level_values('ErrClean'):
+                            err_slice = grouped_counts.xs(err, level='ErrClean')
+                            pivot = (
+                                err_slice
+                                .reindex(index=ordered_selected_months, columns=available_depts, fill_value=0)
+                                .fillna(0)
+                                .astype(int)
+                            )
+                        else:
+                            pivot = pd.DataFrame(0, index=ordered_selected_months, columns=available_depts, dtype=int)
 
-                if final_parts:
-                    wide_table = pd.concat(final_parts, axis=1)
+                        for dept in available_depts:
+                            wide_table[f"{err} - {dept}"] = pivot[dept].values
+
+                        wide_table[f"{err} - Total"] = pivot.sum(axis=1).values
+
+                    # Row-wise Grand Total across all selected errors
+                    err_total_cols = [f"{err} - Total" for err in matrix_selected_errors]
+                    wide_table['Grand Total'] = wide_table[err_total_cols].sum(axis=1).astype(int)
+
+                    # Append bottom TOTAL verification row
+                    numeric_cols = [c for c in wide_table.columns if c != 'Month']
+                    total_row = {'Month': 'TOTAL'}
+                    for c in numeric_cols:
+                        total_row[c] = int(wide_table[c].sum())
+                    wide_table = pd.concat([wide_table, pd.DataFrame([total_row])], ignore_index=True)
+
+                    st.caption(
+                        f"Showing **{len(ordered_selected_months)} month(s)** × "
+                        f"**{len(matrix_selected_errors)} error type(s)** × "
+                        f"**{len(available_depts)} department(s)** ({', '.join(available_depts)})  •  "
+                        f"**Total Cases in Matrix: {len(matrix_sub):,}**"
+                    )
 
                     st.dataframe(
                         wide_table,
                         use_container_width=True,
-                        height=420
+                        hide_index=True,
+                        height=440
                     )
 
                     csv = wide_table.to_csv(index=False).encode('utf-8')
@@ -2101,7 +2129,8 @@ else:
                         label="⬇️ Download this Matrix (CSV)",
                         data=csv,
                         file_name=f"DRISHTI_Monthly_Matrix_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.csv",
-                        mime="text/csv"
+                        mime="text/csv",
+                        key="matrix_csv_dl"
                     )
         # ====================== ANIMATED TIME SERIES ======================
         st.markdown("---")
