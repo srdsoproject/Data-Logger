@@ -9,16 +9,20 @@ from oauth2client.service_account import ServiceAccountCredentials
 import folium
 from streamlit_folium import st_folium
 from folium.plugins import Fullscreen
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 from matplotlib.backends.backend_pdf import PdfPages
 from datetime import datetime, timezone, timedelta
+import textwrap
 from pptx import Presentation
 from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
-from pptx.enum.text import PP_ALIGN
+from pptx.enum.text import PP_ALIGN, MSO_AUTO_SIZE
 from pptx.enum.shapes import MSO_SHAPE
 from drishti_assistant_ui import render_assistant_tab
+
 try:
     from zoneinfo import ZoneInfo
     IST = ZoneInfo("Asia/Kolkata")
@@ -39,211 +43,181 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# ====================== CUSTOM CSS ======================
+# ====================== CUSTOM CSS (HIGH LEGIBILITY, ZERO GLARE/DISTURBANCE) ======================
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-.stApp {
-    background: #ffffff;
-    color: #0d1b2a;
-    font-family: 'Rajdhani', sans-serif;
-}
-
-.brand-line {
-    font-family: 'Rajdhani', sans-serif;
-    font-size: 1.5rem;
-    color: #01579b;
-    text-align: center;
-    font-weight: 700;
-    letter-spacing: 2.5px;
-    margin: 0.6rem 0 0.2rem 0;
+html, body, .stApp {
+    background-color: #F4F7FA !important;
+    color: #102A43 !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 16px !important;
 }
 
-.train-emoji-container {
-    text-align: center;
-    margin: 8px 0 14px 0;
-    overflow: hidden;
-    height: 42px;
-    position: relative;
-    width: 100%;
+/* Header Banner */
+.header-card {
+    background: linear-gradient(135deg, #0B2545 0%, #134074 100%);
+    border-radius: 14px;
+    padding: 20px 28px;
+    margin-bottom: 18px;
+    color: #FFFFFF;
+    box-shadow: 0 4px 14px rgba(11, 37, 69, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
 }
 
-.train-track {
-    display: inline-block;
-    white-space: nowrap;
-    animation: moveTrainLine 24s linear infinite;
-    font-size: 1.9rem;
-    letter-spacing: 16px;
-}
-
-@keyframes moveTrainLine {
-    0%   { transform: translateX(100vw); }
-    100% { transform: translateX(-100%); }
-}
-
-.section-header {
-    font-family: 'Orbitron', sans-serif !important;
-    font-size: 1.45rem !important;
-    font-weight: 700 !important;
-    color: #0277bd !important;
-    margin: 1.4rem 0 0.6rem 0;
-    border-left: 5px solid #0288d1;
-    padding-left: 12px;
-}
-
-div[data-testid="stMetric"] {
-    background: linear-gradient(145deg, #ffffff, #e1f5fe);
-    border: 1px solid #81d4fa;
-    border-radius: 16px;
-    padding: 18px 12px;
-    box-shadow: 0 6px 18px rgba(2, 119, 189, 0.12);
-    transition: all 0.3s ease;
-}
-
-div[data-testid="stMetric"]:hover {
-    transform: translateY(-4px);
-    border-color: #0288d1;
-    box-shadow: 0 10px 25px rgba(2, 119, 189, 0.22);
-}
-
-div[data-testid="stMetric"] label {
-    color: #0277bd !important;
-    font-weight: 600 !important;
-    font-size: 0.95rem !important;
-}
-
-div[data-testid="stMetric"] div[data-testid="stMetricValue"] {
-    color: #01579b !important;
-    font-family: 'Orbitron', sans-serif !important;
-    font-size: 1.8rem !important;
-}
-
-.stTabs [data-baseweb="tab-list"] {
-    gap: 8px;
-    background: transparent;
-}
-
-.stTabs [data-baseweb="tab"] {
-    background: #e1f5fe;
-    border-radius: 12px 12px 0 0;
-    color: #01579b;
-    font-family: 'Rajdhani', sans-serif;
-    font-weight: 700;
-    font-size: 1.1rem;
-    border: 1px solid #81d4fa;
-    padding: 10px 22px;
-}
-
-.stTabs [aria-selected="true"] {
-    background: linear-gradient(90deg, #0288d1, #0277bd) !important;
-    color: #ffffff !important;
-    border-color: #0277bd !important;
-    box-shadow: 0 0 15px rgba(2, 136, 209, 0.35);
-}
-
-.stButton > button {
-    background: linear-gradient(90deg, #0288d1, #0277bd) !important;
-    color: #ffffff !important;
-    font-family: 'Orbitron', sans-serif !important;
-    font-weight: 700 !important;
-    border: none !important;
-    border-radius: 10px !important;
-    padding: 0.6rem 1.4rem !important;
-    transition: all 0.3s ease !important;
-    box-shadow: 0 4px 12px rgba(2, 136, 209, 0.3);
-}
-
-.stButton > button:hover {
-    transform: scale(1.04);
-    box-shadow: 0 6px 20px rgba(2, 136, 209, 0.45) !important;
-}
-
-section[data-testid="stSidebar"] {
-    background: #ffffff;
-    border-right: 1px solid #81d4fa;
-}
-
-section[data-testid="stSidebar"] .stMarkdown h2 {
-    color: #01579b !important;
-    font-family: 'Orbitron', sans-serif;
-}
-
-.stDataFrame {
-    border-radius: 12px;
-    overflow: hidden;
-    border: 1px solid #81d4fa;
-}
-
-.watermark {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    opacity: 0.07;
-    z-index: 0;
-    pointer-events: none;
-    width: 520px;
-    max-width: 70vw;
-}
-
-.watermark img {
-    width: 100%;
-    height: auto;
-}
-
-::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-}
-::-webkit-scrollbar-track {
-    background: #ffffff;
-}
-::-webkit-scrollbar-thumb {
-    background: #0288d1;
-    border-radius: 10px;
-}
-::-webkit-scrollbar-thumb:hover {
-    background: #01579b;
-}
-
-.stCaption, .stMarkdown p {
-    color: #37474f !important;
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: 18px;
 }
 
 .drishti-title {
-    font-family: 'Orbitron', sans-serif !important;
-    font-size: 3.8rem !important;
-    font-weight: 900 !important;
-    letter-spacing: 14px !important;
-    background: linear-gradient(90deg, #01579b, #0277bd, #0288d1);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    text-align: center;
-    margin: 0.8rem 0 0.3rem 0;
+    font-size: 2.35rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 5px !important;
+    color: #FFFFFF !important;
+    margin: 0 !important;
+    line-height: 1.1 !important;
 }
 
 .drishti-fullform {
-    font-family: 'Rajdhani', sans-serif;
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: #37474f;
-    text-align: center;
-    letter-spacing: 0.5px;
-    margin-bottom: 0.8rem;
+    font-size: 1.02rem !important;
+    font-weight: 500 !important;
+    color: #D9E8F5 !important;
+    margin-top: 4px !important;
 }
 
 .drishti-fullform b {
-    color: #01579b;
-    font-weight: 800;
+    color: #FFD166 !important;
+    font-weight: 700 !important;
 }
 
-.drishti-line {
-    width: 180px;
-    height: 3px;
-    margin: 0 auto 1rem auto;
-    background: linear-gradient(90deg, transparent, #0288d1, #ffc107, #0288d1, transparent);
+.brand-badge {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 10px;
+    padding: 10px 16px;
+    text-align: right;
+    font-size: 0.95rem;
+    color: #F0F4F8;
+    line-height: 1.45;
+}
+
+/* Section Headers */
+.section-header {
+    font-size: 1.32rem !important;
+    font-weight: 700 !important;
+    color: #0B2545 !important;
+    margin: 1.2rem 0 0.7rem 0 !important;
+    border-left: 5px solid #134074;
+    padding: 4px 0 4px 12px;
+    background-color: #EBF1F6;
+    border-radius: 0 8px 8px 0;
+}
+
+/* KPI Metric Cards */
+div[data-testid="stMetric"] {
+    background: #FFFFFF !important;
+    border: 1px solid #D8E2EC !important;
+    border-top: 4px solid #134074 !important;
+    border-radius: 12px !important;
+    padding: 18px 16px !important;
+    box-shadow: 0 2px 8px rgba(16, 42, 67, 0.05) !important;
+}
+
+div[data-testid="stMetric"] label {
+    color: #486581 !important;
+    font-weight: 600 !important;
+    font-size: 1.02rem !important;
+}
+
+div[data-testid="stMetric"] div[data-testid="stMetricValue"] {
+    color: #0B2545 !important;
+    font-weight: 800 !important;
+    font-size: 2.05rem !important;
+}
+
+/* Tabs */
+.stTabs [data-baseweb="tab-list"] {
+    gap: 8px;
+    background: #E4EBF1;
+    padding: 6px;
+    border-radius: 12px;
+}
+
+.stTabs [data-baseweb="tab"] {
+    background: transparent;
+    border-radius: 8px;
+    color: #334E68;
+    font-weight: 600;
+    font-size: 1.05rem !important;
+    border: none !important;
+    padding: 10px 20px;
+}
+
+.stTabs [aria-selected="true"] {
+    background: #134074 !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 2px 6px rgba(19, 64, 116, 0.25);
+}
+
+/* Buttons */
+.stButton > button, .stDownloadButton > button {
+    background: #134074 !important;
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+    font-size: 1.0rem !important;
+    border: none !important;
+    border-radius: 8px !important;
+    padding: 0.6rem 1.2rem !important;
+    transition: background 0.2s ease !important;
+}
+
+.stButton > button:hover, .stDownloadButton > button:hover {
+    background: #0B2545 !important;
+}
+
+/* Sidebar */
+section[data-testid="stSidebar"] {
+    background: #FFFFFF !important;
+    border-right: 1px solid #D8E2EC !important;
+}
+
+/* Inputs, Labels & Paragraphs */
+.stMarkdown p, .stRadio label, .stCheckbox label, .stSelectbox label, .stMultiSelect label, .stTextInput label, .stDateInput label, .stSlider label {
+    color: #102A43 !important;
+    font-size: 1.02rem !important;
+}
+
+.stCaption {
+    color: #486581 !important;
+    font-size: 0.95rem !important;
+}
+
+/* Tables */
+.stDataFrame {
+    background: #FFFFFF;
+    border-radius: 10px;
+    border: 1px solid #D8E2EC;
+    font-size: 1.02rem !important;
+}
+
+/* Plain-language Info Banner for Recurrence */
+.simple-guide-box {
+    background: #FFFFFF;
+    border: 1px solid #BCCCDC;
+    border-left: 5px solid #134074;
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    font-size: 1.05rem;
+    line-height: 1.6;
+    color: #102A43;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -383,7 +357,6 @@ ENGG_ADEN = {
     "LC34": "ADEN/LUR", "LC 34": "ADEN/LUR",
     "LC70": "ADEN/PVR", "LC 70": "ADEN/PVR",
     "LC40": "Sr.ADEN KWV BG", "LC 40": "Sr.ADEN KWV BG",
-    # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "ADEN/LUR", "LC59": "ADEN/LUR", "LC 59": "ADEN/LUR",
     "LC-74": "ADEN S SUR", "LC74": "ADEN S SUR", "LC 74": "ADEN S SUR",
 }
@@ -420,7 +393,6 @@ ELECT_G_SSE = {
     "LC-34": "SSE/ELECT/LUR", "LC34": "SSE/ELECT/LUR",
     "LC-70": "SSE/ELECT/KWV", "LC70": "SSE/ELECT/KWV",
     "LC-40": "SSE/ELECT/KWV", "LC40": "SSE/ELECT/KWV",
-    # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "SSE/ELECT/LUR", "LC59": "SSE/ELECT/LUR",
     "LC-74": "SSE/ELECT/SUR", "LC74": "SSE/ELECT/SUR",
 }
@@ -457,7 +429,6 @@ ELECT_TRD_SSE = {
     "LC-34": "SSE/TRD/DRSV", "LC34": "SSE/TRD/DRSV",
     "LC-70": "SSE/TRD/KWV", "LC70": "SSE/TRD/KWV",
     "LC-40": "SSE/TRD/KWV", "LC40": "SSE/TRD/KWV",
-    # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "SSE/TRD/LUR", "LC59": "SSE/TRD/LUR",
     "LC-74": "SSE/TRD/DUD", "LC74": "SSE/TRD/DUD",
 }
@@ -490,7 +461,6 @@ OPERATING_TI = {
     "LC-34": "TI/LUR", "LC34": "TI/LUR",
     "LC-70": "TI/PVR", "LC70": "TI/PVR",
     "LC-40": "TI/KWV", "LC40": "TI/KWV",
-    # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "TI/LUR", "LC59": "TI/LUR",
     "LC-74": "TI/KLBG", "LC74": "TI/KLBG",
 }
@@ -542,7 +512,6 @@ SNT_ADSTE = {
     "LC-34": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC34": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
     "LC-70": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)", "LC70": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
     "LC-40": "ADSTE/KWV-I (KWV-BRB)", "LC40": "ADSTE/KWV-I (KWV-BRB)",
-    # LC-59 (HGL) and LC-74 (DUD)
     "LC-59": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC59": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
     "LC-74": "ADSTE/KLBG (WADI-HG)", "LC74": "ADSTE/KLBG (WADI-HG)",
 }
@@ -560,7 +529,7 @@ def get_jurisdiction(station, department):
     if is_lc:
         digits = "".join(ch for ch in stn if ch.isdigit())
         if digits:
-            lc_key  = f"LC-{int(digits)}"
+            lc_key = f"LC-{int(digits)}"
             lc_key2 = f"LC{int(digits)}"
             candidates = (lc_key, lc_key2, stn, raw, raw.upper())
         else:
@@ -568,11 +537,13 @@ def get_jurisdiction(station, department):
     else:
         candidates = (stn, raw, raw.upper())
     dept = str(department).strip().upper() if pd.notna(department) else ""
+
     def _lookup(d):
         for k in candidates:
             if k in d:
                 return d[k]
         return None
+
     if "OPTG" in dept or "OPERATING" in dept:
         return _lookup(OPERATING_TI) or "Unclassified"
     if "ENGG" in dept or "ENGINEERING" in dept or "ADEN" in dept:
@@ -588,17 +559,26 @@ def get_jurisdiction(station, department):
         return _lookup(ENGG_ADEN) or "Unclassified"
     return "Unclassified"
 
-# ====================== REPORT FUNCTIONS ======================
-def generate_one_page_report(df, from_date, to_date, user_name):
-    """Professional multi-page A4 Health Report – project theme colours"""
-    buffer = BytesIO()
+def assign_jurisdiction_fast(df):
+    """Vectorized unique-pair mapping instead of row-by-row apply (10x-30x faster)."""
+    if 'STATION' not in df.columns or 'DEPARTMENT' not in df.columns:
+        return pd.Series("Unclassified", index=df.index)
+    pairs = df[['STATION', 'DEPARTMENT']].drop_duplicates()
+    lookup = {
+        (row['STATION'], row['DEPARTMENT']): get_jurisdiction(row['STATION'], row['DEPARTMENT'])
+        for _, row in pairs.iterrows()
+    }
+    return [lookup.get((s, d), "Unclassified") for s, d in zip(df['STATION'], df['DEPARTMENT'])]
 
-    # ========== PALETTE (matches the original DRISHTI theme) ==========
+# ====================== REPORT FUNCTIONS (CACHED FOR SPEED) ======================
+@st.cache_data(ttl=600, show_spinner=False)
+def generate_one_page_report(df, from_date, to_date, user_name):
+    """Professional multi-page A4 Health Report"""
+    buffer = BytesIO()
     NAVY      = '#0D2137'
     PRIMARY   = '#1A5276'
     ACCENT    = '#2874A6'
     TEAL      = '#1E8449'
-    GREEN     = '#1E8449'
     LIGHT_BG  = '#FFFFFF'
     CARD_BG   = '#EBF5FB'
     GRAY      = '#5D6D7E'
@@ -651,47 +631,28 @@ def generate_one_page_report(df, from_date, to_date, user_name):
     gen_text = f"Generated: {datetime.now(IST).strftime('%d %b %Y, %H:%M')} IST   |   By: {user_name}"
 
     def draw_header_footer(fig, page_num, total_pages):
-        # Header
-        header = mpatches.FancyBboxPatch((0, 0.935), 1, 0.065,
-                                         boxstyle="square,pad=0", facecolor=NAVY,
-                                         transform=fig.transFigure, clip_on=False)
+        header = mpatches.FancyBboxPatch((0, 0.935), 1, 0.065, boxstyle="square,pad=0", facecolor=NAVY, transform=fig.transFigure, clip_on=False)
         fig.add_artist(header)
-        fig.text(0.04, 0.968, "DRISHTI", fontsize=15, fontweight='bold',
-                 color='white', ha='left', va='center', transform=fig.transFigure)
-        fig.text(0.04, 0.948, "Health Report  •  Safety Branch", fontsize=7.5,
-                 color=SUB_TEXT, ha='left', va='center', transform=fig.transFigure)
-        fig.text(0.96, 0.968, "Central Railway", fontsize=9, fontweight='bold',
-                 color='white', ha='right', va='center', transform=fig.transFigure)
-        fig.text(0.96, 0.948, "Solapur Division", fontsize=7.5,
-                 color=SUB_TEXT, ha='right', va='center', transform=fig.transFigure)
+        fig.text(0.04, 0.968, "DRISHTI", fontsize=15, fontweight='bold', color='white', ha='left', va='center', transform=fig.transFigure)
+        fig.text(0.04, 0.948, "Health Report  •  Safety Branch", fontsize=8, color=SUB_TEXT, ha='left', va='center', transform=fig.transFigure)
+        fig.text(0.96, 0.968, "Central Railway", fontsize=9.5, fontweight='bold', color='white', ha='right', va='center', transform=fig.transFigure)
+        fig.text(0.96, 0.948, "Solapur Division", fontsize=8, color=SUB_TEXT, ha='right', va='center', transform=fig.transFigure)
 
-        # Footer
-        footer = mpatches.FancyBboxPatch((0, 0), 1, 0.038,
-                                         boxstyle="square,pad=0", facecolor=NAVY,
-                                         transform=fig.transFigure, clip_on=False)
+        footer = mpatches.FancyBboxPatch((0, 0), 1, 0.038, boxstyle="square,pad=0", facecolor=NAVY, transform=fig.transFigure, clip_on=False)
         fig.add_artist(footer)
-        fig.text(0.04, 0.019, "Prepared by Safety Branch  |  Central Railway, Solapur Division",
-                 fontsize=7, color='white', ha='left', va='center', transform=fig.transFigure)
-        fig.text(0.96, 0.019, f"CONFIDENTIAL  •  Page {page_num} of {total_pages}",
-                 fontsize=7, color=SUB_TEXT, ha='right', va='center', transform=fig.transFigure)
+        fig.text(0.04, 0.019, "Prepared by Safety Branch  |  Central Railway, Solapur Division", fontsize=7.5, color='white', ha='left', va='center', transform=fig.transFigure)
+        fig.text(0.96, 0.019, f"CONFIDENTIAL  •  Page {page_num} of {total_pages}", fontsize=7.5, color=SUB_TEXT, ha='right', va='center', transform=fig.transFigure)
 
     with PdfPages(buffer) as pdf:
-        # ===================== PAGE 1 =====================
         fig1 = plt.figure(figsize=(8.27, 11.69))
         fig1.patch.set_facecolor(LIGHT_BG)
         draw_header_footer(fig1, 1, 2)
 
-        # Sub-header
-        fig1.text(0.04, 0.915, f"Department: {dept_title}", fontsize=9.5, fontweight='bold',
-                  color=PRIMARY, ha='left', va='center', transform=fig1.transFigure)
-        fig1.text(0.04, 0.898, period_text, fontsize=8, color=GRAY,
-                  ha='left', va='center', transform=fig1.transFigure)
-        fig1.text(0.96, 0.898, gen_text, fontsize=7.5, color=GRAY,
-                  ha='right', va='center', transform=fig1.transFigure)
-        fig1.add_artist(plt.Line2D([0.04, 0.96], [0.888, 0.888], color=ACCENT,
-                                   linewidth=1.8, transform=fig1.transFigure))
+        fig1.text(0.04, 0.915, f"Department: {dept_title}", fontsize=10, fontweight='bold', color=PRIMARY, ha='left', va='center', transform=fig1.transFigure)
+        fig1.text(0.04, 0.898, period_text, fontsize=8.5, color=GRAY, ha='left', va='center', transform=fig1.transFigure)
+        fig1.text(0.96, 0.898, gen_text, fontsize=8, color=GRAY, ha='right', va='center', transform=fig1.transFigure)
+        fig1.add_artist(plt.Line2D([0.04, 0.96], [0.888, 0.888], color=ACCENT, linewidth=1.8, transform=fig1.transFigure))
 
-        # KPI Cards
         change_label = "Total Cases"
         if pct_change is not None:
             arrow = "▲" if pct_change > 0 else ("▼" if pct_change < 0 else "●")
@@ -706,107 +667,61 @@ def generate_one_page_report(df, from_date, to_date, user_name):
 
         for i, (value, label, color) in enumerate(metrics):
             x = 0.04 + i * 0.24
-            # Card background
-            card = mpatches.FancyBboxPatch(
-                (x, 0.805), 0.22, 0.065,
-                boxstyle="round,pad=0.008",
-                facecolor=CARD_BG, edgecolor=color, linewidth=1.6,
-                transform=fig1.transFigure, zorder=2
-            )
+            card = mpatches.FancyBboxPatch((x, 0.805), 0.22, 0.065, boxstyle="round,pad=0.008", facecolor=CARD_BG, edgecolor=color, linewidth=1.6, transform=fig1.transFigure, zorder=2)
             fig1.add_artist(card)
-            # Left accent bar
-            strip = mpatches.FancyBboxPatch(
-                (x, 0.805), 0.009, 0.065,
-                boxstyle="square,pad=0",
-                facecolor=color, transform=fig1.transFigure, zorder=3
-            )
+            strip = mpatches.FancyBboxPatch((x, 0.805), 0.009, 0.065, boxstyle="square,pad=0", facecolor=color, transform=fig1.transFigure, zorder=3)
             fig1.add_artist(strip)
+            fig1.text(x + 0.115, 0.845, value, fontsize=13.5, fontweight='bold', color=color, ha='center', va='center', transform=fig1.transFigure)
+            fig1.text(x + 0.115, 0.820, label, fontsize=7.5, color=GRAY, ha='center', va='center', transform=fig1.transFigure)
 
-            fig1.text(x + 0.115, 0.845, value, fontsize=13, fontweight='bold',
-                      color=color, ha='center', va='center', transform=fig1.transFigure)
-            fig1.text(x + 0.115, 0.820, label, fontsize=7, color=GRAY,
-                      ha='center', va='center', transform=fig1.transFigure)
-
-        # ---------- Top 10 Stations (better colour bars) ----------
         ax1 = fig1.add_axes([0.07, 0.48, 0.52, 0.28])
         if not df.empty and 'STATION' in df.columns:
             top10 = df['STATION'].value_counts().nlargest(10)
             y_pos = np.arange(len(top10))
-
-            # Modern deep-blue gradient
             colors = plt.cm.Blues(np.linspace(0.45, 0.90, len(top10)))[::-1]
-
-            bars = ax1.barh(y_pos, top10.values[::-1], color=colors, height=0.68,
-                            edgecolor='white', linewidth=0.5)
+            bars = ax1.barh(y_pos, top10.values[::-1], color=colors, height=0.68, edgecolor='white', linewidth=0.5)
             ax1.set_yticks(y_pos)
-            ax1.set_yticklabels(top10.index[::-1], fontsize=8)
-            ax1.set_xlabel('Number of Cases', fontsize=8, color=GRAY)
-            ax1.set_title('Top 10 Stations by Cases', fontsize=10, fontweight='bold',
-                          color=NAVY, pad=6, loc='left')
-            ax1.tick_params(axis='x', labelsize=7, colors=GRAY)
+            ax1.set_yticklabels(top10.index[::-1], fontsize=8.5)
+            ax1.set_xlabel('Number of Cases', fontsize=8.5, color=GRAY)
+            ax1.set_title('Top 10 Stations by Cases', fontsize=10.5, fontweight='bold', color=NAVY, pad=6, loc='left')
+            ax1.tick_params(axis='x', labelsize=7.5, colors=GRAY)
             ax1.spines['top'].set_visible(False)
             ax1.spines['right'].set_visible(False)
-            ax1.spines['left'].set_color('#CFD8DC')
-            ax1.spines['bottom'].set_color('#CFD8DC')
-            ax1.set_axisbelow(True)
             ax1.xaxis.grid(True, linestyle='--', alpha=0.4, color='#B0BEC5')
+            ax1.set_axisbelow(True)
             for bar, val in zip(bars, top10.values[::-1]):
-                ax1.text(val + max(top10.values) * 0.015, bar.get_y() + bar.get_height()/2,
-                         f'{int(val)}', va='center', fontsize=7, color=DARK, fontweight='medium')
+                ax1.text(val + max(top10.values) * 0.015, bar.get_y() + bar.get_height()/2, f'{int(val)}', va='center', fontsize=7.5, color=DARK)
         else:
-            ax1.text(0.5, 0.5, 'No Station Data', ha='center', va='center', fontsize=9, color=GRAY)
             ax1.axis('off')
 
-        # ---------- Departments (teal/green gradient) ----------
         ax2 = fig1.add_axes([0.66, 0.48, 0.30, 0.28])
         if not df.empty and 'DEPARTMENT' in df.columns:
             dept_counts = df['DEPARTMENT'].value_counts()
             y_pos2 = np.arange(len(dept_counts))
-
-            # Modern teal gradient
             colors2 = plt.cm.GnBu(np.linspace(0.40, 0.90, len(dept_counts)))[::-1]
-
-            bars2 = ax2.barh(y_pos2, dept_counts.values[::-1], color=colors2, height=0.68,
-                             edgecolor='white', linewidth=0.5)
+            bars2 = ax2.barh(y_pos2, dept_counts.values[::-1], color=colors2, height=0.68, edgecolor='white', linewidth=0.5)
             ax2.set_yticks(y_pos2)
-            ax2.set_yticklabels(dept_counts.index[::-1], fontsize=7)
-            ax2.set_xlabel('Cases', fontsize=8, color=GRAY)
-            ax2.set_title('Departments', fontsize=10, fontweight='bold',
-                          color=NAVY, pad=6, loc='left')
-            ax2.tick_params(axis='x', labelsize=7, colors=GRAY)
+            ax2.set_yticklabels(dept_counts.index[::-1], fontsize=7.5)
+            ax2.set_xlabel('Cases', fontsize=8.5, color=GRAY)
+            ax2.set_title('Departments', fontsize=10.5, fontweight='bold', color=NAVY, pad=6, loc='left')
+            ax2.tick_params(axis='x', labelsize=7.5, colors=GRAY)
             ax2.spines['top'].set_visible(False)
             ax2.spines['right'].set_visible(False)
-            ax2.spines['left'].set_color('#CFD8DC')
-            ax2.spines['bottom'].set_color('#CFD8DC')
-            ax2.set_axisbelow(True)
             ax2.xaxis.grid(True, linestyle='--', alpha=0.4, color='#B0BEC5')
+            ax2.set_axisbelow(True)
             for bar, val in zip(bars2, dept_counts.values[::-1]):
-                ax2.text(val + max(dept_counts.values) * 0.02, bar.get_y() + bar.get_height()/2,
-                         f'{int(val)}', va='center', fontsize=6.5, color=DARK)
+                ax2.text(val + max(dept_counts.values) * 0.02, bar.get_y() + bar.get_height()/2, f'{int(val)}', va='center', fontsize=7, color=DARK)
         else:
-            ax2.text(0.5, 0.5, 'No Department Data', ha='center', va='center', fontsize=9, color=GRAY)
             ax2.axis('off')
 
-        # Key Insights
-        fig1.text(0.04, 0.445, "KEY INSIGHTS", fontsize=9, fontweight='bold',
-                  color=NAVY, transform=fig1.transFigure)
-        fig1.add_artist(plt.Line2D([0.04, 0.22], [0.438, 0.438], color=ACCENT,
-                                   linewidth=2.2, transform=fig1.transFigure))
+        fig1.text(0.04, 0.445, "KEY INSIGHTS", fontsize=9.5, fontweight='bold', color=NAVY, transform=fig1.transFigure)
+        fig1.add_artist(plt.Line2D([0.04, 0.22], [0.438, 0.438], color=ACCENT, linewidth=2.2, transform=fig1.transFigure))
 
         insights = []
         if total_cases > 0:
             insights.append(f"•  Total of {total_cases:,} cases recorded during the selected period.")
             if pct_change is not None:
-                if pct_change > 10:
-                    insights.append(f"•  Cases rose sharply by {pct_change:+.1f}% compared to previous month.")
-                elif pct_change > 0:
-                    insights.append(f"•  Cases increased by {pct_change:+.1f}% vs previous month.")
-                elif pct_change < -10:
-                    insights.append(f"•  Cases dropped significantly by {pct_change:.1f}% vs previous month.")
-                elif pct_change < 0:
-                    insights.append(f"•  Cases decreased by {pct_change:.1f}% vs previous month.")
-                else:
-                    insights.append("•  Case volume is stable compared to the previous month.")
+                insights.append(f"•  Cases changed by {pct_change:+.1f}% compared to the previous month.")
             if top_station != "N/A":
                 pct = (top_station_cases / total_cases) * 100
                 insights.append(f"•  {top_station} is the highest contributor with {top_station_cases:,} cases ({pct:.1f}%).")
@@ -817,135 +732,478 @@ def generate_one_page_report(df, from_date, to_date, user_name):
             if unique_stn > 0:
                 top3 = df['STATION'].value_counts().nlargest(3)
                 top3_pct = (top3.sum() / total_cases) * 100
-                if top3_pct >= 40:
-                    insights.append(f"•  Concentration alert: Top 3 stations account for {top3_pct:.1f}% of all cases.")
-                else:
-                    insights.append(f"•  Cases spread across {unique_stn} stations; Top 3 contribute {top3_pct:.1f}%.")
+                insights.append(f"•  Cases spread across {unique_stn} stations; Top 3 contribute {top3_pct:.1f}%.")
 
         if not insights:
             insights = ["•  Insufficient data to generate insights."]
 
         y_pos = 0.420
         for insight in insights[:6]:
-            fig1.text(0.04, y_pos, insight, fontsize=7.5, color=DARK,
-                      va='top', transform=fig1.transFigure)
+            fig1.text(0.04, y_pos, insight, fontsize=8, color=DARK, va='top', transform=fig1.transFigure)
             y_pos -= 0.020
 
-        # Error Category Table
-        fig1.text(0.04, 0.285, "ERROR MAIN CATEGORY", fontsize=9, fontweight='bold',
-                  color=NAVY, transform=fig1.transFigure)
-        fig1.add_artist(plt.Line2D([0.04, 0.28], [0.278, 0.278], color=ACCENT,
-                                   linewidth=2.2, transform=fig1.transFigure))
+        fig1.text(0.04, 0.285, "ERROR MAIN CATEGORY", fontsize=9.5, fontweight='bold', color=NAVY, transform=fig1.transFigure)
+        fig1.add_artist(plt.Line2D([0.04, 0.28], [0.278, 0.278], color=ACCENT, linewidth=2.2, transform=fig1.transFigure))
 
         if not df.empty and 'ERROR MAIN CATEGORY' in df.columns and total_cases > 0:
             err_sum = df['ERROR MAIN CATEGORY'].value_counts().reset_index()
             err_sum.columns = ['Error Category', 'Cases']
             err_sum['%'] = (err_sum['Cases'] / total_cases * 100).round(1)
 
-            header_bg = mpatches.FancyBboxPatch(
-                (0.04, 0.250), 0.92, 0.022,
-                boxstyle="square,pad=0", facecolor=NAVY,
-                transform=fig1.transFigure, clip_on=False
-            )
+            header_bg = mpatches.FancyBboxPatch((0.04, 0.250), 0.92, 0.022, boxstyle="square,pad=0", facecolor=NAVY, transform=fig1.transFigure, clip_on=False)
             fig1.add_artist(header_bg)
-            fig1.text(0.06, 0.261, "Error Category", fontsize=7.5, fontweight='bold',
-                      color='white', va='center', transform=fig1.transFigure)
-            fig1.text(0.72, 0.261, "Cases", fontsize=7.5, fontweight='bold',
-                      color='white', va='center', transform=fig1.transFigure)
-            fig1.text(0.85, 0.261, "% of Total", fontsize=7.5, fontweight='bold',
-                      color='white', va='center', transform=fig1.transFigure)
+            fig1.text(0.06, 0.261, "Error Category", fontsize=8, fontweight='bold', color='white', va='center', transform=fig1.transFigure)
+            fig1.text(0.72, 0.261, "Cases", fontsize=8, fontweight='bold', color='white', va='center', transform=fig1.transFigure)
+            fig1.text(0.85, 0.261, "% of Total", fontsize=8, fontweight='bold', color='white', va='center', transform=fig1.transFigure)
 
             y_pos = 0.235
-            max_rows = min(len(err_sum), 8)
-            for idx in range(max_rows):
+            for idx in range(min(len(err_sum), 8)):
                 row = err_sum.iloc[idx]
                 bg_color = TABLE_ALT if idx % 2 == 0 else '#FFFFFF'
-                row_bg = mpatches.FancyBboxPatch(
-                    (0.04, y_pos - 0.008), 0.92, 0.020,
-                    boxstyle="square,pad=0", facecolor=bg_color,
-                    transform=fig1.transFigure, clip_on=False
-                )
+                row_bg = mpatches.FancyBboxPatch((0.04, y_pos - 0.008), 0.92, 0.020, boxstyle="square,pad=0", facecolor=bg_color, transform=fig1.transFigure, clip_on=False)
                 fig1.add_artist(row_bg)
-                fig1.text(0.06, y_pos + 0.002, str(row['Error Category'])[:48],
-                          fontsize=6.8, color=DARK, va='center', transform=fig1.transFigure)
-                fig1.text(0.72, y_pos + 0.002, f"{int(row['Cases']):,}",
-                          fontsize=6.8, color=DARK, va='center', transform=fig1.transFigure)
-                fig1.text(0.85, y_pos + 0.002, f"{row['%']}%",
-                          fontsize=6.8, color=DARK, va='center', transform=fig1.transFigure)
+                fig1.text(0.06, y_pos + 0.002, str(row['Error Category'])[:48], fontsize=7.5, color=DARK, va='center', transform=fig1.transFigure)
+                fig1.text(0.72, y_pos + 0.002, f"{int(row['Cases']):,}", fontsize=7.5, color=DARK, va='center', transform=fig1.transFigure)
+                fig1.text(0.85, y_pos + 0.002, f"{row['%']}%", fontsize=7.5, color=DARK, va='center', transform=fig1.transFigure)
                 y_pos -= 0.020
-            if len(err_sum) > 8:
-                fig1.text(0.04, y_pos, f"... and {len(err_sum) - 8} more categories",
-                          fontsize=6.5, color=GRAY, transform=fig1.transFigure)
-        else:
-            fig1.text(0.04, 0.240, "No error category data available.",
-                      fontsize=8, color=GRAY, transform=fig1.transFigure)
 
         pdf.savefig(fig1, bbox_inches='tight')
         plt.close(fig1)
 
-        # ===================== PAGE 2 =====================
         fig2 = plt.figure(figsize=(8.27, 11.69))
         fig2.patch.set_facecolor(LIGHT_BG)
         draw_header_footer(fig2, 2, 2)
+        fig2.text(0.04, 0.905, "JURISDICTION BREAKDOWN", fontsize=11, fontweight='bold', color=NAVY, ha='left', va='center', transform=fig2.transFigure)
+        fig2.add_artist(plt.Line2D([0.04, 0.96], [0.892, 0.892], color=ACCENT, linewidth=1.8, transform=fig2.transFigure))
 
-        fig2.text(0.04, 0.905, "JURISDICTION BREAKDOWN", fontsize=11, fontweight='bold',
-                  color=NAVY, ha='left', va='center', transform=fig2.transFigure)
-        fig2.add_artist(plt.Line2D([0.04, 0.96], [0.892, 0.892], color=ACCENT,
-                                   linewidth=1.8, transform=fig2.transFigure))
-
-        fig2.text(0.04, 0.870, "ALL JURISDICTIONS", fontsize=9, fontweight='bold',
-                  color=NAVY, transform=fig2.transFigure)
-        fig2.add_artist(plt.Line2D([0.04, 0.26], [0.863, 0.863], color=ACCENT,
-                                   linewidth=2.2, transform=fig2.transFigure))
-
-        y_pos = 0.840
+        y_pos = 0.850
         if not df.empty and 'JURISDICTION' in df.columns and total_cases > 0:
             jur_sum = df['JURISDICTION'].value_counts().reset_index()
             jur_sum.columns = ['Jurisdiction', 'Cases']
             jur_sum['%'] = (jur_sum['Cases'] / total_cases * 100).round(1)
 
-            header_bg = mpatches.FancyBboxPatch(
-                (0.04, y_pos), 0.92, 0.022,
-                boxstyle="square,pad=0", facecolor=NAVY,
-                transform=fig2.transFigure, clip_on=False
-            )
+            header_bg = mpatches.FancyBboxPatch((0.04, y_pos), 0.92, 0.022, boxstyle="square,pad=0", facecolor=NAVY, transform=fig2.transFigure, clip_on=False)
             fig2.add_artist(header_bg)
-            fig2.text(0.06, y_pos + 0.011, "Jurisdiction", fontsize=7.5, fontweight='bold',
-                      color='white', va='center', transform=fig2.transFigure)
-            fig2.text(0.72, y_pos + 0.011, "Cases", fontsize=7.5, fontweight='bold',
-                      color='white', va='center', transform=fig2.transFigure)
-            fig2.text(0.85, y_pos + 0.011, "% of Total", fontsize=7.5, fontweight='bold',
-                      color='white', va='center', transform=fig2.transFigure)
+            fig2.text(0.06, y_pos + 0.011, "Jurisdiction", fontsize=8, fontweight='bold', color='white', va='center', transform=fig2.transFigure)
+            fig2.text(0.72, y_pos + 0.011, "Cases", fontsize=8, fontweight='bold', color='white', va='center', transform=fig2.transFigure)
+            fig2.text(0.85, y_pos + 0.011, "% of Total", fontsize=8, fontweight='bold', color='white', va='center', transform=fig2.transFigure)
             y_pos -= 0.022
 
             for idx, row in jur_sum.iterrows():
                 if y_pos < 0.08:
                     break
                 bg_color = TABLE_ALT if idx % 2 == 0 else '#FFFFFF'
-                row_bg = mpatches.FancyBboxPatch(
-                    (0.04, y_pos - 0.008), 0.92, 0.020,
-                    boxstyle="square,pad=0", facecolor=bg_color,
-                    transform=fig2.transFigure, clip_on=False
-                )
+                row_bg = mpatches.FancyBboxPatch((0.04, y_pos - 0.008), 0.92, 0.020, boxstyle="square,pad=0", facecolor=bg_color, transform=fig2.transFigure, clip_on=False)
                 fig2.add_artist(row_bg)
-                fig2.text(0.06, y_pos + 0.002, str(row['Jurisdiction'])[:52],
-                          fontsize=6.8, color=DARK, va='center', transform=fig2.transFigure)
-                fig2.text(0.72, y_pos + 0.002, f"{int(row['Cases']):,}",
-                          fontsize=6.8, color=DARK, va='center', transform=fig2.transFigure)
-                fig2.text(0.85, y_pos + 0.002, f"{row['%']}%",
-                          fontsize=6.8, color=DARK, va='center', transform=fig2.transFigure)
+                fig2.text(0.06, y_pos + 0.002, str(row['Jurisdiction'])[:52], fontsize=7.5, color=DARK, va='center', transform=fig2.transFigure)
+                fig2.text(0.72, y_pos + 0.002, f"{int(row['Cases']):,}", fontsize=7.5, color=DARK, va='center', transform=fig2.transFigure)
+                fig2.text(0.85, y_pos + 0.002, f"{row['%']}%", fontsize=7.5, color=DARK, va='center', transform=fig2.transFigure)
                 y_pos -= 0.020
-        else:
-            fig2.text(0.04, 0.820, "No jurisdiction data available.",
-                      fontsize=8, color=GRAY, transform=fig2.transFigure)
 
         pdf.savefig(fig2, bbox_inches='tight')
         plt.close(fig2)
 
     buffer.seek(0)
-    return buffer
+    return buffer.getvalue()
 
-# ====================== FORECASTING + NEW HELPERS ======================
+@st.cache_data(ttl=600, show_spinner=False)
+def generate_summary_image(df, from_date, to_date, user_name):
+    fig = plt.figure(figsize=(17, 13), facecolor='#FFFFFF')
+    NAVY    = '#01579B'
+    PRIMARY = '#0277BD'
+    ACCENT  = '#0288D1'
+    GOLD    = '#FFC107'
+    GRAY    = '#455A64'
+    DARK    = '#0D1B2A'
+
+    header = plt.Rectangle((0, 0.94), 1, 0.06, transform=fig.transFigure, facecolor=NAVY, clip_on=False)
+    fig.add_artist(header)
+    fig.text(0.03, 0.97, "DRISHTI", fontsize=19, fontweight='bold', color='white', ha='left', va='center', transform=fig.transFigure)
+    fig.text(0.03, 0.952, "Safety Branch  •  Solapur Division", fontsize=10, color='#BBDEFB', ha='left', va='center', transform=fig.transFigure)
+    fig.text(0.97, 0.97, "Central Railway", fontsize=14, fontweight='bold', color='white', ha='right', va='center', transform=fig.transFigure)
+    fig.text(0.97, 0.952, "Summary Snapshot", fontsize=10, color='#BBDEFB', ha='right', va='center', transform=fig.transFigure)
+    fig.add_artist(plt.Line2D([0.03, 0.97], [0.935, 0.935], color=GOLD, linewidth=2.8, transform=fig.transFigure))
+
+    fig.text(0.03, 0.915, f"Period: {from_date.strftime('%d %b %Y')}  –  {to_date.strftime('%d %b %Y')}", fontsize=11, color=GRAY, transform=fig.transFigure)
+    fig.text(0.97, 0.915, f"Generated by: {user_name}", fontsize=11, color=GRAY, ha='right', transform=fig.transFigure)
+
+    total = len(df)
+    top_stn, top_cases, unique = "N/A", 0, 0
+    if not df.empty and 'STATION' in df.columns:
+        vc = df['STATION'].value_counts()
+        if not vc.empty:
+            top_stn = str(vc.index[0])
+            top_cases = int(vc.iloc[0])
+        unique = df['STATION'].nunique()
+
+    kpis = [
+        (f"{total:,}", "Total Cases", NAVY),
+        (str(top_stn)[:12], "Top Station", PRIMARY),
+        (f"{top_cases:,}", "Top Station Cases", ACCENT),
+        (str(unique), "Unique Stations", '#00695C'),
+    ]
+    for i, (val, label, color) in enumerate(kpis):
+        x = 0.03 + i * 0.24
+        card = plt.Rectangle((x, 0.84), 0.22, 0.06, transform=fig.transFigure, facecolor='#FFFFFF', edgecolor=color, linewidth=2, zorder=2)
+        fig.add_artist(card)
+        strip = plt.Rectangle((x, 0.84), 0.009, 0.06, transform=fig.transFigure, facecolor=color, zorder=3)
+        fig.add_artist(strip)
+        fig.text(x + 0.115, 0.872, val, fontsize=16, fontweight='bold', color=color, ha='center', va='center', transform=fig.transFigure)
+        fig.text(x + 0.115, 0.852, label, fontsize=10, color=GRAY, ha='center', va='center', transform=fig.transFigure)
+
+    def style_ax(ax, title):
+        ax.set_title(title, fontsize=13, fontweight='bold', color=NAVY, loc='left', pad=10)
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        ax.tick_params(colors=GRAY, labelsize=10)
+        ax.xaxis.grid(True, linestyle='--', alpha=0.35, color='#B0BEC5')
+        ax.set_axisbelow(True)
+
+    def short_label(text, max_len=20):
+        text = str(text)
+        return text[:max_len] + ".." if len(text) > max_len else text
+
+    ax1 = fig.add_axes([0.07, 0.47, 0.39, 0.32])
+    if not df.empty and 'STATION' in df.columns:
+        top8 = df['STATION'].value_counts().head(8)
+        colors = plt.cm.Blues(np.linspace(0.40, 0.88, len(top8)))[::-1]
+        bars = ax1.barh(np.arange(len(top8)), top8.values[::-1], color=colors, height=0.62)
+        ax1.set_yticks(np.arange(len(top8)))
+        ax1.set_yticklabels(top8.index[::-1], fontsize=10)
+        style_ax(ax1, "Top 8 Stations")
+        max_val = max(top8.values) if len(top8.values) else 1
+        for bar, val in zip(bars, top8.values[::-1]):
+            ax1.text(val + max_val * 0.018, bar.get_y() + bar.get_height()/2, f"{int(val):,}", va='center', fontsize=9.5, color=DARK)
+    else:
+        ax1.axis('off')
+
+    ax2 = fig.add_axes([0.54, 0.47, 0.41, 0.32])
+    if not df.empty and 'ERROR MAIN CATEGORY' in df.columns:
+        top_err = df['ERROR MAIN CATEGORY'].value_counts().head(8)
+        colors2 = plt.cm.Oranges(np.linspace(0.35, 0.82, len(top_err)))[::-1]
+        bars2 = ax2.barh(np.arange(len(top_err)), top_err.values[::-1], color=colors2, height=0.62)
+        ax2.set_yticks(np.arange(len(top_err)))
+        ax2.set_yticklabels([short_label(x, 22) for x in top_err.index[::-1]], fontsize=9.5)
+        style_ax(ax2, "Top Error Categories")
+        max_val = max(top_err.values) if len(top_err.values) else 1
+        for bar, val in zip(bars2, top_err.values[::-1]):
+            ax2.text(val + max_val * 0.018, bar.get_y() + bar.get_height()/2, f"{int(val):,}", va='center', fontsize=9.5, color=DARK)
+    else:
+        ax2.axis('off')
+
+    ax3 = fig.add_axes([0.07, 0.08, 0.39, 0.32])
+    if not df.empty and 'DEPARTMENT' in df.columns:
+        dept = df['DEPARTMENT'].value_counts().head(7)
+        colors3 = plt.cm.GnBu(np.linspace(0.35, 0.82, len(dept)))[::-1]
+        bars3 = ax3.barh(np.arange(len(dept)), dept.values[::-1], color=colors3, height=0.62)
+        ax3.set_yticks(np.arange(len(dept)))
+        ax3.set_yticklabels([short_label(x, 18) for x in dept.index[::-1]], fontsize=10)
+        style_ax(ax3, "Department-wise Cases")
+        max_val = max(dept.values) if len(dept.values) else 1
+        for bar, val in zip(bars3, dept.values[::-1]):
+            ax3.text(val + max_val * 0.018, bar.get_y() + bar.get_height()/2, f"{int(val):,}", va='center', fontsize=9.5, color=DARK)
+    else:
+        ax3.axis('off')
+
+    ax4 = fig.add_axes([0.54, 0.08, 0.41, 0.32])
+    if not df.empty and 'JURISDICTION' in df.columns:
+        jur = df['JURISDICTION'].value_counts().head(8)
+        colors4 = plt.cm.Purples(np.linspace(0.30, 0.78, len(jur)))[::-1]
+        bars4 = ax4.barh(np.arange(len(jur)), jur.values[::-1], color=colors4, height=0.62)
+        ax4.set_yticks(np.arange(len(jur)))
+        ax4.set_yticklabels([short_label(x, 20) for x in jur.index[::-1]], fontsize=9.5)
+        style_ax(ax4, "Jurisdiction-wise Cases")
+        max_val = max(jur.values) if len(jur.values) else 1
+        for bar, val in zip(bars4, jur.values[::-1]):
+            ax4.text(val + max_val * 0.018, bar.get_y() + bar.get_height()/2, f"{int(val):,}", va='center', fontsize=9.5, color=DARK)
+    else:
+        ax4.axis('off')
+
+    footer = plt.Rectangle((0, 0), 1, 0.035, transform=fig.transFigure, facecolor=NAVY, clip_on=False)
+    fig.add_artist(footer)
+    fig.text(0.03, 0.015, "CONFIDENTIAL – For Official Use Only  |  Safety Branch, Solapur Division", fontsize=9.5, color='white', transform=fig.transFigure)
+    fig.text(0.97, 0.015, "DRISHTI", fontsize=10.5, fontweight='bold', color=GOLD, ha='right', transform=fig.transFigure)
+
+    buf = BytesIO()
+    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', facecolor=fig.get_facecolor())
+    plt.close(fig)
+    buf.seek(0)
+    return buf.getvalue()
+
+@st.cache_data(ttl=600, show_spinner=False)
+def generate_executive_summary_pptx(df, from_date, to_date, user_name):
+    prs = Presentation()
+    prs.slide_width = Inches(13.333)
+    prs.slide_height = Inches(7.5)
+
+    NAVY      = RGBColor(0x0D, 0x21, 0x37)
+    PRIMARY   = RGBColor(0x01, 0x57, 0x9B)
+    ACCENT    = RGBColor(0x02, 0x88, 0xD1)
+    WHITE     = RGBColor(0xFF, 0xFF, 0xFF)
+    OFF_WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+    DARK      = RGBColor(0x0D, 0x1B, 0x2A)
+    GRAY      = RGBColor(0x54, 0x6E, 0x7A)
+    GOLD      = RGBColor(0xFF, 0xC1, 0x07)
+    TEAL      = RGBColor(0x00, 0x79, 0x6B)
+
+    blank_layout = prs.slide_layouts[6]
+    TOTAL_PAGES = 8
+
+    def add_shape(slide, left, top, width, height, fill_color):
+        shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, left, top, width, height)
+        shape.fill.solid()
+        shape.fill.fore_color.rgb = fill_color
+        shape.line.fill.background()
+        return shape
+
+    def add_text_box(slide, left, top, width, height, text, font_size=14, bold=False, color=DARK, align=PP_ALIGN.LEFT):
+        txBox = slide.shapes.add_textbox(left, top, width, height)
+        tf = txBox.text_frame
+        tf.word_wrap = True
+        tf.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
+        p = tf.paragraphs[0]
+        p.text = text
+        p.font.size = Pt(font_size)
+        p.font.bold = bold
+        p.font.color.rgb = color
+        p.font.name = "Calibri"
+        p.alignment = align
+        return txBox
+
+    def add_content_header_footer(slide, page_num, total_pages=TOTAL_PAGES):
+        add_shape(slide, Inches(0), Inches(0), Inches(13.333), Inches(0.80), NAVY)
+        add_text_box(slide, Inches(0.4), Inches(0.18), Inches(6), Inches(0.40), "DRISHTI", 20, True, WHITE)
+        add_text_box(slide, Inches(0.4), Inches(0.50), Inches(7), Inches(0.25), "Safety Branch  •  Solapur Division", 11, False, RGBColor(0x90, 0xCA, 0xF9))
+        add_text_box(slide, Inches(9.0), Inches(0.22), Inches(4.0), Inches(0.30), "Central Railway", 13, True, WHITE, PP_ALIGN.RIGHT)
+        add_text_box(slide, Inches(9.0), Inches(0.50), Inches(4.0), Inches(0.25), "Solapur Division", 11, False, RGBColor(0x90, 0xCA, 0xF9), PP_ALIGN.RIGHT)
+        add_shape(slide, Inches(0), Inches(0.80), Inches(13.333), Inches(0.03), GOLD)
+
+        add_shape(slide, Inches(0), Inches(7.10), Inches(13.333), Inches(0.40), NAVY)
+        add_text_box(slide, Inches(0.4), Inches(7.18), Inches(8), Inches(0.25), f"Prepared by: {user_name}  |  Safety Branch, Solapur Division", 10, False, WHITE)
+        add_text_box(slide, Inches(9.5), Inches(7.18), Inches(3.5), Inches(0.25), f"CONFIDENTIAL  •  Page {page_num} of {total_pages}", 10, False, RGBColor(0x90, 0xCA, 0xF9), PP_ALIGN.RIGHT)
+
+    total_cases = len(df)
+    top_stn, top_stn_cases, unique_stn = "N/A", 0, 0
+    if not df.empty and 'STATION' in df.columns:
+        vc = df['STATION'].value_counts()
+        if not vc.empty:
+            top_stn = str(vc.index[0])
+            top_stn_cases = int(vc.iloc[0])
+        unique_stn = df['STATION'].nunique()
+
+    s1 = prs.slides.add_slide(blank_layout)
+    add_shape(s1, Inches(0), Inches(0), Inches(13.333), Inches(7.5), NAVY)
+    add_shape(s1, Inches(4.5), Inches(2.15), Inches(4.3), Inches(0.04), GOLD)
+    add_shape(s1, Inches(4.5), Inches(4.55), Inches(4.3), Inches(0.04), GOLD)
+    add_text_box(s1, Inches(0.5), Inches(2.40), Inches(12.3), Inches(0.90), "DRISHTI", 54, True, WHITE, PP_ALIGN.CENTER)
+    add_text_box(s1, Inches(1.0), Inches(3.40), Inches(11.3), Inches(0.70), "Data Logger Report of Identified Significant\nTechnical Happenings & Insights", 16, False, RGBColor(0xB3, 0xE5, 0xFC), PP_ALIGN.CENTER)
+    add_text_box(s1, Inches(1.0), Inches(4.80), Inches(11.3), Inches(0.40), "Safety Branch", 18, True, GOLD, PP_ALIGN.CENTER)
+    add_text_box(s1, Inches(1.0), Inches(5.30), Inches(11.3), Inches(0.35), "Central Railway  •  Solapur Division", 14, False, RGBColor(0x90, 0xCA, 0xF9), PP_ALIGN.CENTER)
+    add_text_box(s1, Inches(1.0), Inches(6.70), Inches(11.3), Inches(0.30), "CONFIDENTIAL – For Official Use Only", 11, False, RGBColor(0x64, 0xB5, 0xF6), PP_ALIGN.CENTER)
+
+    s2 = prs.slides.add_slide(blank_layout)
+    add_shape(s2, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
+    add_content_header_footer(s2, 2)
+    period = f"{from_date.strftime('%d %b %Y')}  –  {to_date.strftime('%d %b %Y')}"
+    add_text_box(s2, Inches(0.4), Inches(1.05), Inches(8), Inches(0.28), "Department: All Departments", 12, True, NAVY)
+    add_text_box(s2, Inches(0.4), Inches(1.30), Inches(8), Inches(0.25), f"Period: {period}", 10, False, GRAY)
+    add_shape(s2, Inches(0.4), Inches(1.60), Inches(12.5), Inches(0.02), GOLD)
+
+    kpis = [
+        (f"{total_cases:,}", "Total Cases", NAVY),
+        (top_stn, "Top Station", PRIMARY),
+        (f"{top_stn_cases:,}", "Top Station Cases", ACCENT),
+        (str(unique_stn), "Unique Stations", TEAL),
+    ]
+    card_w = Inches(2.9)
+    for i, (val, label, color) in enumerate(kpis):
+        left = Inches(0.4 + i * 3.2)
+        add_shape(s2, left, Inches(1.85), card_w, Inches(1.10), WHITE)
+        add_shape(s2, left, Inches(1.85), Inches(0.09), Inches(1.10), color)
+        add_text_box(s2, left + Inches(0.2), Inches(2.00), card_w - Inches(0.3), Inches(0.50), val, 24, True, NAVY, PP_ALIGN.CENTER)
+        add_text_box(s2, left + Inches(0.2), Inches(2.50), card_w - Inches(0.3), Inches(0.30), label, 12, False, GRAY, PP_ALIGN.CENTER)
+
+    add_shape(s2, Inches(0.4), Inches(3.20), Inches(6.1), Inches(3.55), WHITE)
+    add_text_box(s2, Inches(0.6), Inches(3.35), Inches(5.7), Inches(0.32), "TOP 8 STATIONS", 13, True, PRIMARY)
+    if not df.empty and 'STATION' in df.columns:
+        top8 = df['STATION'].value_counts().head(8)
+        y = 3.80
+        for stn, cnt in top8.items():
+            pct = (cnt / total_cases * 100) if total_cases else 0
+            add_text_box(s2, Inches(0.7), Inches(y), Inches(3.0), Inches(0.28), str(stn)[:20], 12, False, DARK)
+            add_text_box(s2, Inches(3.9), Inches(y), Inches(1.2), Inches(0.28), f"{cnt:,}", 12, True, PRIMARY, PP_ALIGN.RIGHT)
+            add_text_box(s2, Inches(5.2), Inches(y), Inches(1.0), Inches(0.28), f"{pct:.1f}%", 11, False, GRAY, PP_ALIGN.RIGHT)
+            y += 0.33
+
+    add_shape(s2, Inches(6.8), Inches(3.20), Inches(6.1), Inches(3.55), WHITE)
+    add_text_box(s2, Inches(7.0), Inches(3.35), Inches(5.7), Inches(0.32), "TOP ERROR CATEGORIES", 13, True, PRIMARY)
+    if not df.empty and 'ERROR MAIN CATEGORY' in df.columns:
+        top_err = df['ERROR MAIN CATEGORY'].value_counts().head(8)
+        y = 3.80
+        for err, cnt in top_err.items():
+            pct = (cnt / total_cases * 100) if total_cases else 0
+            add_text_box(s2, Inches(7.1), Inches(y), Inches(3.5), Inches(0.28), str(err)[:28], 12, False, DARK)
+            add_text_box(s2, Inches(10.7), Inches(y), Inches(1.0), Inches(0.28), f"{cnt:,}", 12, True, PRIMARY, PP_ALIGN.RIGHT)
+            add_text_box(s2, Inches(11.8), Inches(y), Inches(0.9), Inches(0.28), f"{pct:.1f}%", 11, False, GRAY, PP_ALIGN.RIGHT)
+            y += 0.33
+
+    def create_multicolor_vbar(categories, values, palette="mixed"):
+        fig, ax = plt.subplots(figsize=(11, 4.55), facecolor='#FFFFFF')
+        x = np.arange(len(categories))
+        if palette == "stations":
+            colors = ['#01579B', '#0277BD', '#0288D1', '#039BE5', '#00ACC1', '#00897B', '#43A047', '#7CB342', '#C0CA33', '#F9A825']
+        elif palette == "errors":
+            colors = ['#C62828', '#D84315', '#EF6C00', '#F9A825', '#FDD835', '#7CB342', '#00897B', '#0277BD']
+        else:
+            colors = ['#01579B', '#00695C', '#4527A0', '#C62828', '#EF6C00', '#546E7A']
+        bars = ax.bar(x, values, color=colors[:len(categories)], width=0.65, edgecolor='white')
+        ax.set_xticks(x)
+        wrapped = ["\n".join(textwrap.wrap(str(l).replace("\n", " ").strip(), width=14, break_long_words=False)) for l in categories]
+        ax.set_xticklabels(wrapped, fontsize=9, ha='center', color='#0D1B2A')
+        ax.set_ylabel("Number of Cases", fontsize=11, color='#546E7A')
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        ax.yaxis.grid(True, linestyle='--', alpha=0.35)
+        ax.set_axisbelow(True)
+        for bar, val in zip(bars, values):
+            ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + (max(values)*0.02 if values else 0.5), f'{int(val)}', ha='center', va='bottom', fontsize=9.5, color='#0D2137')
+        plt.tight_layout(rect=[0.02, 0.16, 0.99, 0.98])
+        buf = BytesIO()
+        fig.savefig(buf, format='png', dpi=140, bbox_inches='tight')
+        plt.close(fig)
+        buf.seek(0)
+        return buf
+
+    def create_hbar_pct(labels, values):
+        fig, ax = plt.subplots(figsize=(11, 4.6), facecolor='#FFFFFF')
+        y = np.arange(len(labels))
+        colors = plt.cm.Blues(np.linspace(0.45, 0.90, len(labels)))[::-1]
+        bars = ax.barh(y, values, color=colors, height=0.62, edgecolor='white')
+        ax.set_yticks(y)
+        ax.set_yticklabels([str(l)[:28] for l in labels], fontsize=9.5)
+        ax.set_xlabel("% of Total Cases", fontsize=10.5, color='#546E7A')
+        ax.set_xlim(0, max(values) * 1.18 if len(values) else 10)
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        ax.xaxis.grid(True, linestyle='--', alpha=0.35)
+        ax.set_axisbelow(True)
+        for bar, val in zip(bars, values):
+            ax.text(val + (max(values)*0.015 if values else 0.1), bar.get_y() + bar.get_height()/2, f"{val:.1f}%", va='center', fontsize=9.5, color='#0D1B2A')
+        plt.tight_layout()
+        buf = BytesIO()
+        fig.savefig(buf, format='png', dpi=140, bbox_inches='tight')
+        plt.close(fig)
+        buf.seek(0)
+        return buf
+
+    def create_heatmap(pivot_df):
+        fig, ax = plt.subplots(figsize=(11.5, 4.7), facecolor='#FFFFFF')
+        data = pivot_df.values.astype(float)
+        im = ax.imshow(data, cmap='YlOrRd', aspect='auto')
+        ax.set_xticks(np.arange(pivot_df.shape[1]))
+        ax.set_yticks(np.arange(pivot_df.shape[0]))
+        ax.set_xticklabels([str(c)[:14] for c in pivot_df.columns], fontsize=8.5, rotation=30, ha='right')
+        ax.set_yticklabels([str(r)[:22] for r in pivot_df.index], fontsize=8.5)
+        vmax = data.max() if data.size else 1
+        for i in range(data.shape[0]):
+            for j in range(data.shape[1]):
+                val = int(data[i, j])
+                if val > 0:
+                    ax.text(j, i, str(val), ha='center', va='center', color='white' if data[i, j] > vmax * 0.55 else '#0D1B2A', fontsize=8.5)
+        ax.set_title("Cases by Error Category x Department", fontsize=11.5, color='#01579B', pad=8)
+        plt.colorbar(im, ax=ax, fraction=0.03, pad=0.02)
+        plt.tight_layout()
+        buf = BytesIO()
+        fig.savefig(buf, format='png', dpi=140, bbox_inches='tight')
+        plt.close(fig)
+        buf.seek(0)
+        return buf
+
+    s3 = prs.slides.add_slide(blank_layout)
+    add_shape(s3, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
+    add_content_header_footer(s3, 3)
+    add_text_box(s3, Inches(0.4), Inches(1.05), Inches(12), Inches(0.35), "Top 10 Stations by Cases", 16, True, NAVY)
+    if not df.empty and 'STATION' in df.columns:
+        top10 = df['STATION'].value_counts().head(10)
+        s3.shapes.add_picture(create_multicolor_vbar(list(top10.index), list(top10.values), "stations"), Inches(0.5), Inches(1.60), width=Inches(12.3))
+
+    s4 = prs.slides.add_slide(blank_layout)
+    add_shape(s4, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
+    add_content_header_footer(s4, 4)
+    add_text_box(s4, Inches(0.4), Inches(1.05), Inches(12), Inches(0.35), "Top Error Categories", 16, True, NAVY)
+    if not df.empty and 'ERROR MAIN CATEGORY' in df.columns:
+        top_err = df['ERROR MAIN CATEGORY'].value_counts().head(8)
+        s4.shapes.add_picture(create_multicolor_vbar([str(x) for x in top_err.index], list(top_err.values), "errors"), Inches(0.5), Inches(1.60), width=Inches(12.3))
+
+    s5 = prs.slides.add_slide(blank_layout)
+    add_shape(s5, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
+    add_content_header_footer(s5, 5)
+    add_text_box(s5, Inches(0.4), Inches(1.05), Inches(12), Inches(0.35), "Department-wise Cases", 16, True, NAVY)
+    if not df.empty and 'DEPARTMENT' in df.columns:
+        dept = df['DEPARTMENT'].value_counts().head(8)
+        s5.shapes.add_picture(create_multicolor_vbar([str(x) for x in dept.index], list(dept.values), "depts"), Inches(0.5), Inches(1.60), width=Inches(12.3))
+
+    s6 = prs.slides.add_slide(blank_layout)
+    add_shape(s6, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
+    add_content_header_footer(s6, 6)
+    add_text_box(s6, Inches(0.4), Inches(1.05), Inches(12), Inches(0.35), "Department Contribution Analysis (% of Total Cases)", 16, True, NAVY)
+    if not df.empty and 'DEPARTMENT' in df.columns and total_cases > 0:
+        dept_counts = df['DEPARTMENT'].value_counts()
+        pcts = (dept_counts / total_cases * 100).round(1)
+        s6.shapes.add_picture(create_hbar_pct(list(pcts.index[:8]), list(pcts.values[:8])), Inches(0.35), Inches(1.55), width=Inches(7.6))
+        add_shape(s6, Inches(8.2), Inches(1.55), Inches(4.7), Inches(5.2), WHITE)
+        add_text_box(s6, Inches(8.4), Inches(1.70), Inches(4.3), Inches(0.30), "CONTRIBUTION TABLE", 12, True, PRIMARY)
+        y = 2.15
+        for dept_name, cnt in dept_counts.head(10).items():
+            pct = (cnt / total_cases * 100)
+            add_text_box(s6, Inches(8.4), Inches(y), Inches(2.4), Inches(0.28), str(dept_name)[:20], 11, False, DARK)
+            add_text_box(s6, Inches(10.7), Inches(y), Inches(0.9), Inches(0.28), f"{cnt:,}", 11, True, PRIMARY, PP_ALIGN.RIGHT)
+            add_text_box(s6, Inches(11.6), Inches(y), Inches(1.0), Inches(0.28), f"{pct:.1f}%", 11, False, GRAY, PP_ALIGN.RIGHT)
+            y += 0.30
+
+    s7 = prs.slides.add_slide(blank_layout)
+    add_shape(s7, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
+    add_content_header_footer(s7, 7)
+    add_text_box(s7, Inches(0.4), Inches(1.05), Inches(12), Inches(0.35), "Error Category Contribution by Department", 16, True, NAVY)
+    if not df.empty and 'ERROR MAIN CATEGORY' in df.columns and 'DEPARTMENT' in df.columns:
+        top_errors = df['ERROR MAIN CATEGORY'].value_counts().head(8).index.tolist()
+        top_depts = df['DEPARTMENT'].value_counts().head(6).index.tolist()
+        sub = df[df['ERROR MAIN CATEGORY'].isin(top_errors) & df['DEPARTMENT'].isin(top_depts)]
+        if not sub.empty:
+            pivot = sub.groupby(['ERROR MAIN CATEGORY', 'DEPARTMENT']).size().unstack(fill_value=0).reindex(index=top_errors, columns=top_depts, fill_value=0)
+            s7.shapes.add_picture(create_heatmap(pivot), Inches(0.4), Inches(1.55), width=Inches(12.5))
+
+    s8 = prs.slides.add_slide(blank_layout)
+    add_shape(s8, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
+    add_content_header_footer(s8, 8)
+    add_text_box(s8, Inches(0.4), Inches(1.05), Inches(12), Inches(0.35), "Top Errors within each Department", 16, True, NAVY)
+    if not df.empty and 'DEPARTMENT' in df.columns and 'ERROR MAIN CATEGORY' in df.columns:
+        top_depts = df['DEPARTMENT'].value_counts().head(4).index.tolist()
+        col_w = 3.05
+        for idx, dept_name in enumerate(top_depts):
+            left = 0.35 + idx * (col_w + 0.15)
+            add_shape(s8, Inches(left), Inches(1.55), Inches(col_w), Inches(5.25), WHITE)
+            add_shape(s8, Inches(left), Inches(1.55), Inches(col_w), Inches(0.42), PRIMARY)
+            add_text_box(s8, Inches(left + 0.08), Inches(1.62), Inches(col_w - 0.16), Inches(0.32), str(dept_name)[:22], 11, True, WHITE, PP_ALIGN.CENTER)
+            dept_df = df[df['DEPARTMENT'] == dept_name]
+            dept_total = len(dept_df)
+            err_vc = dept_df['ERROR MAIN CATEGORY'].value_counts().head(6)
+            y = 2.15
+            add_text_box(s8, Inches(left + 0.1), Inches(y), Inches(col_w - 0.2), Inches(0.25), f"Total: {dept_total:,} cases", 10, False, GRAY)
+            y += 0.35
+            for err, cnt in err_vc.items():
+                pct = (cnt / dept_total * 100) if dept_total else 0
+                add_text_box(s8, Inches(left + 0.12), Inches(y), Inches(col_w - 1.4), Inches(0.28), str(err)[:20], 10, False, DARK)
+                add_text_box(s8, Inches(left + col_w - 1.25), Inches(y), Inches(0.55), Inches(0.28), f"{cnt}", 10, True, PRIMARY, PP_ALIGN.RIGHT)
+                add_text_box(s8, Inches(left + col_w - 0.70), Inches(y), Inches(0.55), Inches(0.28), f"{pct:.0f}%", 10, False, GRAY, PP_ALIGN.RIGHT)
+                y += 0.32
+
+    buffer = BytesIO()
+    prs.save(buffer)
+    buffer.seek(0)
+    return buffer.getvalue()
+
+# ====================== FORECASTING & ANALYTICS HELPERS ======================
 def get_global_month_index(df):
     if df is None or df.empty or 'DATE' not in df.columns:
         return pd.DatetimeIndex([])
@@ -962,8 +1220,7 @@ def build_monthly_series(df, how="count", full_index=None):
     d = df.dropna(subset=['DATE'])
     if d.empty:
         return pd.Series(dtype=float)
-    d = d.set_index('DATE').sort_index()
-    series = d.resample('MS').size().astype(float)
+    series = d.set_index('DATE').sort_index().resample('MS').size().astype(float)
     if full_index is not None and len(full_index) > 0:
         series = series.reindex(full_index, fill_value=0.0)
     return series
@@ -977,7 +1234,7 @@ def trim_incomplete_current_month(series):
         return series.iloc[:-1]
     return series
 
-def write_styled_sheet(writer, df, sheet_name, header_color="#0277bd"):
+def write_styled_sheet(writer, df, sheet_name, header_color="#134074"):
     workbook = writer.book
     df.to_excel(writer, index=False, sheet_name=sheet_name, header=False, startrow=1)
     worksheet = writer.sheets[sheet_name]
@@ -1057,6 +1314,7 @@ def backtest_mape(series, horizon=3):
         return None
     return float(np.mean(np.abs((test.values[mask] - pred.values[:len(test)][mask]) / test.values[mask])) * 100)
 
+@st.cache_data(ttl=600, show_spinner=False)
 def forecast_by_group(df, group_col, how, horizon, top_n=10, full_index=None):
     if df.empty or group_col not in df.columns:
         return pd.DataFrame()
@@ -1083,6 +1341,7 @@ def define_error_severity():
         "COMMUNICATION FAILURE": 2, "OTHER": 1,
     }
 
+@st.cache_data(ttl=600, show_spinner=False)
 def calculate_station_risk_scores(df, lookback_days=90, severity_map=None):
     if df.empty or 'STATION' not in df.columns or 'DATE' not in df.columns:
         return pd.DataFrame()
@@ -1098,8 +1357,7 @@ def calculate_station_risk_scores(df, lookback_days=90, severity_map=None):
     for stn, grp in monthly.groupby('STATION'):
         if len(grp) >= 2:
             x = np.arange(len(grp))
-            slope = np.polyfit(x, grp['cnt'].values, 1)[0]
-            trend_scores[stn] = slope
+            trend_scores[stn] = np.polyfit(x, grp['cnt'].values, 1)[0]
         else:
             trend_scores[stn] = 0.0
     trend = pd.Series(trend_scores, name='trend_slope')
@@ -1124,7 +1382,7 @@ def calculate_station_risk_scores(df, lookback_days=90, severity_map=None):
 def what_if_scenario(hist_series, top_stations_df, reduction_pct, horizon=3):
     if hist_series.empty:
         return None, None, None
-    fc_orig, method, resid = forecast_series(hist_series, horizon)
+    fc_orig, method, _ = forecast_series(hist_series, horizon)
     if top_stations_df.empty or 'share' not in top_stations_df.columns:
         return fc_orig, fc_orig, method
     total_share = top_stations_df['share'].sum()
@@ -1149,555 +1407,130 @@ def build_seasonality_data(df, group_col=None):
     pivot.index = pivot.index.droplevel(0)
     return pivot
 
-def apply_global_search(df, search_text):
-    if not search_text or search_text.strip() == "":
-        return df
-    search = search_text.strip().lower()
-    mask = pd.Series(False, index=df.index)
-    for col in ['STATION', 'DL FAULT MESSAGE', 'REMARKS GIVEN BY S&T', 'ERROR MAIN CATEGORY', 'JURISDICTION']:
-        if col in df.columns:
-            mask = mask | df[col].astype(str).str.lower().str.contains(search, na=False)
-    return df[mask]
+@st.cache_data(ttl=600, show_spinner=False)
+def prepare_recurrence_data(df, match_mode, min_occ, rapid_window, include_blanks):
+    """Cached recurrence computation so UI interactions are instantaneous."""
+    rec_base = df.dropna(subset=['DATE']).copy()
+    if rec_base.empty:
+        return rec_base, pd.DataFrame(), None, False
 
-def generate_summary_image(df, from_date, to_date, user_name):
-    """Clean Professional Snapshot - Fixed overlapping & wrong labels"""
-    fig = plt.figure(figsize=(17, 13), facecolor='#FFFFFF')
-    
-    NAVY     = '#01579B'
-    PRIMARY  = '#0277BD'
-    ACCENT   = '#0288D1'
-    GOLD     = '#FFC107'
-    CARD_BG  = '#FFFFFF'
-    GRAY     = '#455A64'
-    DARK     = '#0D1B2A'
+    time_col = None
+    for c in rec_base.columns:
+        if c.strip().lower().replace(" ", "").replace("_", "") == "timedetails":
+            time_col = c
+            break
+    if time_col is None:
+        for c in rec_base.columns:
+            if any(k in c.upper() for k in ['TIMEDETAIL', 'TIME', 'OCCURRENCE TIME', 'FAULT TIME']):
+                time_col = c
+                break
 
-    # ========== HEADER ==========
-    header = plt.Rectangle((0, 0.94), 1, 0.06, transform=fig.transFigure, facecolor=NAVY, clip_on=False)
-    fig.add_artist(header)
-    
-    fig.text(0.03, 0.97, "DRISHTI", fontsize=18, fontweight='bold', color='white',
-             ha='left', va='center', transform=fig.transFigure)
-    fig.text(0.03, 0.952, "Safety Branch  •  Solapur Division", fontsize=9,
-             color='#BBDEFB', ha='left', va='center', transform=fig.transFigure)
-    
-    fig.text(0.97, 0.97, "Central Railway", fontsize=13, fontweight='bold', color='white',
-             ha='right', va='center', transform=fig.transFigure)
-    fig.text(0.97, 0.952, "Summary Snapshot", fontsize=9, color='#BBDEFB',
-             ha='right', va='center', transform=fig.transFigure)
-
-    fig.add_artist(plt.Line2D([0.03, 0.97], [0.935, 0.935], color=GOLD, linewidth=2.8, transform=fig.transFigure))
-
-    fig.text(0.03, 0.915, f"Period: {from_date.strftime('%d %b %Y')}  –  {to_date.strftime('%d %b %Y')}",
-             fontsize=10, color=GRAY, transform=fig.transFigure)
-    fig.text(0.97, 0.915, f"Generated by: {user_name}", fontsize=10, color=GRAY,
-             ha='right', transform=fig.transFigure)
-
-    # ========== KPI CARDS ==========
-    total = len(df)
-    top_stn, top_cases, unique = "N/A", 0, 0
-    if not df.empty and 'STATION' in df.columns:
-        vc = df['STATION'].value_counts()
-        if not vc.empty:
-            top_stn = str(vc.index[0])
-            top_cases = int(vc.iloc[0])
-        unique = df['STATION'].nunique()
-
-    kpis = [
-        (f"{total:,}", "Total Cases", NAVY),
-        (str(top_stn)[:12], "Top Station", PRIMARY),
-        (f"{top_cases:,}", "Top Station Cases", ACCENT),
-        (str(unique), "Unique Stations", '#00695C'),
-    ]
-
-    for i, (val, label, color) in enumerate(kpis):
-        x = 0.03 + i * 0.24
-        card = plt.Rectangle((x, 0.84), 0.22, 0.06, transform=fig.transFigure,
-                             facecolor=CARD_BG, edgecolor=color, linewidth=2, zorder=2)
-        fig.add_artist(card)
-        strip = plt.Rectangle((x, 0.84), 0.009, 0.06, transform=fig.transFigure,
-                              facecolor=color, zorder=3)
-        fig.add_artist(strip)
-        
-        fig.text(x + 0.115, 0.872, val, fontsize=15, fontweight='bold', color=color,
-                 ha='center', va='center', transform=fig.transFigure)
-        fig.text(x + 0.115, 0.852, label, fontsize=9, color=GRAY,
-                 ha='center', va='center', transform=fig.transFigure)
-
-    # ========== STYLE HELPER ==========
-    def style_ax(ax, title):
-        ax.set_title(title, fontsize=12, fontweight='bold', color=NAVY, loc='left', pad=10)
-        ax.spines['top'].set_visible(False)
-        ax.spines['right'].set_visible(False)
-        ax.spines['left'].set_color('#90A4AE')
-        ax.spines['bottom'].set_color('#90A4AE')
-        ax.tick_params(colors=GRAY, labelsize=9)
-        ax.set_facecolor('#FFFFFF')
-        ax.xaxis.grid(True, linestyle='--', alpha=0.35, color='#B0BEC5')
-        ax.set_axisbelow(True)
-
-    def short_label(text, max_len=20):
-        text = str(text)
-        return text[:max_len] + ".." if len(text) > max_len else text
-
-    # ========== 1. Top Stations ==========
-    ax1 = fig.add_axes([0.07, 0.47, 0.39, 0.32])
-    if not df.empty and 'STATION' in df.columns:
-        top8 = df['STATION'].value_counts().head(8)
-        colors = plt.cm.Blues(np.linspace(0.40, 0.88, len(top8)))[::-1]
-        y_pos = np.arange(len(top8))
-        values = top8.values[::-1]
-        labels = top8.index[::-1]
-        
-        bars = ax1.barh(y_pos, values, color=colors, height=0.62)
-        ax1.set_yticks(y_pos)
-        ax1.set_yticklabels(labels, fontsize=9)
-        ax1.set_xlabel("Cases", fontsize=9, color=GRAY)
-        style_ax(ax1, "Top 8 Stations")
-        
-        max_val = max(values) if len(values) > 0 else 1
-        for bar, val in zip(bars, values):
-            ax1.text(val + max_val * 0.018, bar.get_y() + bar.get_height()/2,
-                     f"{int(val):,}", va='center', ha='left', fontsize=8.5, color=DARK)
+    if time_col is not None:
+        raw_t = rec_base[time_col].astype(str).str.strip()
+        ext = raw_t.str.extract(r'(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp][Mm])?)')[0]
+        t_candidate = ext.fillna(raw_t)
+        parsed_time = pd.to_datetime(t_candidate, errors='coerce')
+        valid_mask = parsed_time.notna()
+        combined = rec_base['DATE'].copy()
+        if valid_mask.any():
+            combined_str = (
+                rec_base.loc[valid_mask, 'DATE'].dt.strftime('%Y-%m-%d') + ' ' +
+                parsed_time.loc[valid_mask].dt.strftime('%H:%M:%S')
+            )
+            combined.loc[valid_mask] = pd.to_datetime(combined_str, errors='coerce').fillna(rec_base.loc[valid_mask, 'DATE'])
+        rec_base['EVENT_DATETIME'] = combined
     else:
-        ax1.axis('off')
+        rec_base['EVENT_DATETIME'] = rec_base['DATE']
 
-    # ========== 2. Top Errors ==========
-    ax2 = fig.add_axes([0.54, 0.47, 0.41, 0.32])
-    if not df.empty and 'ERROR MAIN CATEGORY' in df.columns:
-        top_err = df['ERROR MAIN CATEGORY'].value_counts().head(8)
-        colors2 = plt.cm.Oranges(np.linspace(0.35, 0.82, len(top_err)))[::-1]
-        y_pos = np.arange(len(top_err))
-        values = top_err.values[::-1]
-        labels = [short_label(x, 22) for x in top_err.index[::-1]]
-        
-        bars2 = ax2.barh(y_pos, values, color=colors2, height=0.62)
-        ax2.set_yticks(y_pos)
-        ax2.set_yticklabels(labels, fontsize=8.5)
-        ax2.set_xlabel("Cases", fontsize=9, color=GRAY)
-        style_ax(ax2, "Top Error Categories")
-        
-        max_val = max(values) if len(values) > 0 else 1
-        for bar, val in zip(bars2, values):
-            ax2.text(val + max_val * 0.018, bar.get_y() + bar.get_height()/2,
-                     f"{int(val):,}", va='center', ha='left', fontsize=8.5, color=DARK)
+    has_time_data = (
+        (rec_base['EVENT_DATETIME'].dt.hour != 0) |
+        (rec_base['EVENT_DATETIME'].dt.minute != 0) |
+        (rec_base['EVENT_DATETIME'].dt.second != 0)
+    ).any()
+
+    rec_base['TIME_STR'] = np.where(
+        (rec_base['EVENT_DATETIME'].dt.hour == 0) &
+        (rec_base['EVENT_DATETIME'].dt.minute == 0) &
+        (rec_base['EVENT_DATETIME'].dt.second == 0),
+        rec_base[time_col].astype(str) if time_col else "—",
+        rec_base['EVENT_DATETIME'].dt.strftime('%H:%M:%S')
+    )
+
+    if 'DL FAULT MESSAGE' in rec_base.columns:
+        raw_dl = rec_base['DL FAULT MESSAGE'].fillna("").astype(str).str.strip().str.replace(r'\s+', ' ', regex=True)
+        rec_base['IS_BLANK_MSG'] = raw_dl.isin(["", "nan", "NaN", "None", "NONE", "-", "NA", "N/A"])
+        rec_base['DL_MSG_CLEAN'] = np.where(rec_base['IS_BLANK_MSG'], "(NO FAULT MESSAGE)", raw_dl.str.upper())
     else:
-        ax2.axis('off')
+        rec_base['IS_BLANK_MSG'] = True
+        rec_base['DL_MSG_CLEAN'] = "(NO FAULT MESSAGE)"
 
-    # ========== 3. Department ==========
-    ax3 = fig.add_axes([0.07, 0.08, 0.39, 0.32])
-    if not df.empty and 'DEPARTMENT' in df.columns:
-        dept = df['DEPARTMENT'].value_counts().head(7)
-        colors3 = plt.cm.GnBu(np.linspace(0.35, 0.82, len(dept)))[::-1]
-        y_pos = np.arange(len(dept))
-        values = dept.values[::-1]
-        labels = [short_label(x, 18) for x in dept.index[::-1]]
-        
-        bars3 = ax3.barh(y_pos, values, color=colors3, height=0.62)
-        ax3.set_yticks(y_pos)
-        ax3.set_yticklabels(labels, fontsize=9)
-        ax3.set_xlabel("Cases", fontsize=9, color=GRAY)
-        style_ax(ax3, "Department-wise Cases")
-        
-        max_val = max(values) if len(values) > 0 else 1
-        for bar, val in zip(bars3, values):
-            ax3.text(val + max_val * 0.018, bar.get_y() + bar.get_height()/2,
-                     f"{int(val):,}", va='center', ha='left', fontsize=8.5, color=DARK)
-    else:
-        ax3.axis('off')
+    mode_col_map = {
+        "Same Station & Same Fault Message": ["STATION", "DL_MSG_CLEAN"],
+        "Same Fault Message (Any Station)": ["DL_MSG_CLEAN"],
+        "Same Station & Same Error Category": ["STATION", "ERROR MAIN CATEGORY"],
+    }
+    group_cols = [c for c in mode_col_map[match_mode] if c in rec_base.columns]
+    for c in group_cols:
+        rec_base[c] = rec_base[c].fillna("(BLANK)").astype(str).str.strip()
+        rec_base.loc[rec_base[c] == "", c] = "(BLANK)"
 
-    # ========== 4. Jurisdiction ==========
-    ax4 = fig.add_axes([0.54, 0.08, 0.41, 0.32])
-    if not df.empty and 'JURISDICTION' in df.columns:
-        jur = df['JURISDICTION'].value_counts().head(8)
-        colors4 = plt.cm.Purples(np.linspace(0.30, 0.78, len(jur)))[::-1]
-        y_pos = np.arange(len(jur))
-        values = jur.values[::-1]
-        labels = [short_label(x, 20) for x in jur.index[::-1]]
-        
-        bars4 = ax4.barh(y_pos, values, color=colors4, height=0.62)
-        ax4.set_yticks(y_pos)
-        ax4.set_yticklabels(labels, fontsize=8.5)
-        ax4.set_xlabel("Cases", fontsize=9, color=GRAY)
-        style_ax(ax4, "Jurisdiction-wise Cases")
-        
-        max_val = max(values) if len(values) > 0 else 1
-        for bar, val in zip(bars4, values):
-            ax4.text(val + max_val * 0.018, bar.get_y() + bar.get_height()/2,
-                     f"{int(val):,}", va='center', ha='left', fontsize=8.5, color=DARK)
-    else:
-        ax4.axis('off')
+    rec_base = rec_base.sort_values(group_cols + ['EVENT_DATETIME']).copy()
+    rec_base['OCCURRENCES'] = rec_base.groupby(group_cols)['EVENT_DATETIME'].transform('count')
+    rec_base['PREV_DT'] = rec_base.groupby(group_cols)['EVENT_DATETIME'].shift(1)
+    gap_hours = (rec_base['EVENT_DATETIME'] - rec_base['PREV_DT']).dt.total_seconds() / 3600.0
+    rec_base['HOURS_SINCE_PREV'] = gap_hours
+    rec_base['DAYS_SINCE_PREV'] = gap_hours / 24.0
+    rec_base['IS_RAPID_REPEAT'] = rec_base['DAYS_SINCE_PREV'].notna() & (rec_base['DAYS_SINCE_PREV'] <= rapid_window)
+    rec_base['EVENT_KEY'] = rec_base[group_cols].agg('  •  '.join, axis=1)
 
-    # ========== FOOTER ==========
-    footer = plt.Rectangle((0, 0), 1, 0.035, transform=fig.transFigure, facecolor=NAVY, clip_on=False)
-    fig.add_artist(footer)
-    fig.text(0.03, 0.015, "CONFIDENTIAL – For Official Use Only  |  Safety Branch, Solapur Division",
-             fontsize=9, color='white', transform=fig.transFigure)
-    fig.text(0.97, 0.015, "DRISHTI", fontsize=10, fontweight='bold', color=GOLD,
-             ha='right', transform=fig.transFigure)
+    is_blank_excluded = pd.Series(False, index=rec_base.index) if include_blanks else (rec_base['IS_BLANK_MSG'] & ('DL_MSG_CLEAN' in group_cols))
+    rec_base['IS_RECURRING'] = (~is_blank_excluded) & (rec_base['OCCURRENCES'] >= min_occ)
+    rec_base['CASE_TYPE'] = np.where(
+        is_blank_excluded,
+        "Blank Message",
+        np.where(rec_base['IS_RECURRING'], "Repeated", "One-Time")
+    )
 
-    buf = BytesIO()
-    fig.savefig(buf, format='png', dpi=160, bbox_inches='tight', facecolor=fig.get_facecolor())
-    plt.close(fig)
-    buf.seek(0)
-    return buf
+    rec_events = rec_base[rec_base['IS_RECURRING']].copy()
+    if rec_events.empty:
+        return rec_base, pd.DataFrame(), time_col, has_time_data
 
-def generate_executive_summary_pptx(df, from_date, to_date, user_name):
-    """
-    8-page Professional Executive Summary PPTX
-    1 Cover | 2 Executive Summary | 3 Top Stations | 4 Top Errors
-    5 Department-wise | 6 Dept Contribution % | 7 Error x Dept Matrix
-    8 Per-Department Top Errors
-    """
-    from pptx import Presentation
-    from pptx.util import Inches, Pt
-    from pptx.dml.color import RGBColor
-    from pptx.enum.text import PP_ALIGN, MSO_AUTO_SIZE
-    from pptx.enum.shapes import MSO_SHAPE
-    import matplotlib.pyplot as plt
-    import matplotlib
-    import textwrap
-    matplotlib.use('Agg')
+    agg_dict = {
+        'Times_Repeated': ('EVENT_DATETIME', 'count'),
+        'First_Reported': ('EVENT_DATETIME', 'min'),
+        'Latest_Reported': ('EVENT_DATETIME', 'max'),
+        'Avg_Gap_Days': ('DAYS_SINCE_PREV', 'mean'),
+        'Shortest_Gap_Hrs': ('HOURS_SINCE_PREV', 'min'),
+        'Quick_Repeats': ('IS_RAPID_REPEAT', 'sum'),
+    }
+    if 'ERROR MAIN CATEGORY' in rec_events.columns and 'ERROR MAIN CATEGORY' not in group_cols:
+        agg_dict['Error_Category'] = ('ERROR MAIN CATEGORY', lambda x: x.mode().iloc[0] if not x.mode().empty else "N/A")
+    if 'DEPARTMENT' in rec_events.columns and 'DEPARTMENT' not in group_cols:
+        agg_dict['Department'] = ('DEPARTMENT', lambda x: x.mode().iloc[0] if not x.mode().empty else "N/A")
 
-    prs = Presentation()
-    prs.slide_width = Inches(13.333)
-    prs.slide_height = Inches(7.5)
+    rec_summary = (
+        rec_events.groupby(group_cols, as_index=False)
+        .agg(**agg_dict)
+        .sort_values(['Times_Repeated', 'Quick_Repeats'], ascending=[False, False])
+        .reset_index(drop=True)
+    )
+    rec_summary['EVENT_KEY'] = rec_summary[group_cols].agg('  •  '.join, axis=1)
+    rec_summary = rec_summary.rename(columns={'DL_MSG_CLEAN': 'DL FAULT MESSAGE'})
 
-    NAVY       = RGBColor(0x0D, 0x21, 0x37)
-    PRIMARY    = RGBColor(0x01, 0x57, 0x9B)
-    ACCENT     = RGBColor(0x02, 0x88, 0xD1)
-    WHITE      = RGBColor(0xFF, 0xFF, 0xFF)
-    OFF_WHITE  = RGBColor(0xFF, 0xFF, 0xFF)
-    DARK       = RGBColor(0x0D, 0x1B, 0x2A)
-    GRAY       = RGBColor(0x54, 0x6E, 0x7A)
-    GOLD       = RGBColor(0xFF, 0xC1, 0x07)
-    TEAL       = RGBColor(0x00, 0x79, 0x6B)
+    def _simple_priority(row):
+        if row['Shortest_Gap_Hrs'] <= 24 or row['Quick_Repeats'] >= 3:
+            return "🔴 Urgent (Within 24h / 3+ Quick)"
+        if row['Shortest_Gap_Hrs'] <= rapid_window * 24:
+            return f"🟠 Frequent (Within {rapid_window}d)"
+        return "🟡 Occasional Repeat"
 
-    blank_layout = prs.slide_layouts[6]
-    TOTAL_PAGES = 8
+    rec_summary['Priority'] = rec_summary.apply(_simple_priority, axis=1)
+    rec_summary['Avg_Gap_Days'] = rec_summary['Avg_Gap_Days'].round(1)
+    rec_summary['Shortest_Gap_Hrs'] = rec_summary['Shortest_Gap_Hrs'].round(1)
+    rec_summary['First_Reported'] = rec_summary['First_Reported'].dt.strftime('%d %b %Y')
+    rec_summary['Latest_Reported'] = rec_summary['Latest_Reported'].dt.strftime('%d %b %Y')
 
-    def add_shape(slide, left, top, width, height, fill_color):
-        shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, left, top, width, height)
-        shape.fill.solid()
-        shape.fill.fore_color.rgb = fill_color
-        shape.line.fill.background()
-        return shape
-
-    def add_text_box(slide, left, top, width, height, text, font_size=14, bold=False, color=DARK, align=PP_ALIGN.LEFT):
-        txBox = slide.shapes.add_textbox(left, top, width, height)
-        tf = txBox.text_frame
-        tf.word_wrap = True
-        tf.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
-        p = tf.paragraphs[0]
-        p.text = text
-        p.font.size = Pt(font_size)
-        p.font.bold = bold
-        p.font.color.rgb = color
-        p.font.name = "Calibri"
-        p.alignment = align
-        return txBox
-
-    def add_content_header_footer(slide, page_num, total_pages=TOTAL_PAGES):
-        add_shape(slide, Inches(0), Inches(0), Inches(13.333), Inches(0.80), NAVY)
-        add_text_box(slide, Inches(0.4), Inches(0.18), Inches(6), Inches(0.40), "DRISHTI", 20, True, WHITE)
-        add_text_box(slide, Inches(0.4), Inches(0.50), Inches(7), Inches(0.25), "Safety Branch  •  Solapur Division", 11, False, RGBColor(0x90, 0xCA, 0xF9))
-        add_text_box(slide, Inches(9.0), Inches(0.22), Inches(4.0), Inches(0.30), "Central Railway", 13, True, WHITE, PP_ALIGN.RIGHT)
-        add_text_box(slide, Inches(9.0), Inches(0.50), Inches(4.0), Inches(0.25), "Solapur Division", 11, False, RGBColor(0x90, 0xCA, 0xF9), PP_ALIGN.RIGHT)
-        add_shape(slide, Inches(0), Inches(0.80), Inches(13.333), Inches(0.03), GOLD)
-
-        add_shape(slide, Inches(0), Inches(7.10), Inches(13.333), Inches(0.40), NAVY)
-        add_text_box(slide, Inches(0.4), Inches(7.18), Inches(8), Inches(0.25),
-                     f"Prepared by: {user_name}  |  Safety Branch, Solapur Division", 10, False, WHITE)
-        add_text_box(slide, Inches(9.5), Inches(7.18), Inches(3.5), Inches(0.25),
-                     f"CONFIDENTIAL  •  Page {page_num} of {total_pages}", 10, False, RGBColor(0x90, 0xCA, 0xF9), PP_ALIGN.RIGHT)
-
-    # ---------- Data ----------
-    total_cases = len(df)
-    top_stn, top_stn_cases, unique_stn = "N/A", 0, 0
-    if not df.empty and 'STATION' in df.columns:
-        vc = df['STATION'].value_counts()
-        if not vc.empty:
-            top_stn = str(vc.index[0])
-            top_stn_cases = int(vc.iloc[0])
-        unique_stn = df['STATION'].nunique()
-
-    # ===================== SLIDE 1: COVER =====================
-    s1 = prs.slides.add_slide(blank_layout)
-    add_shape(s1, Inches(0), Inches(0), Inches(13.333), Inches(7.5), NAVY)
-    add_shape(s1, Inches(4.5), Inches(2.15), Inches(4.3), Inches(0.04), GOLD)
-    add_shape(s1, Inches(4.5), Inches(4.55), Inches(4.3), Inches(0.04), GOLD)
-    add_text_box(s1, Inches(0.5), Inches(2.40), Inches(12.3), Inches(0.90), "DRISHTI", 54, True, WHITE, PP_ALIGN.CENTER)
-    add_text_box(s1, Inches(1.0), Inches(3.40), Inches(11.3), Inches(0.70),
-                 "Data Logger Report of Identified Significant\nTechnical Happenings & Insights", 16, False, RGBColor(0xB3, 0xE5, 0xFC), PP_ALIGN.CENTER)
-    add_text_box(s1, Inches(1.0), Inches(4.80), Inches(11.3), Inches(0.40), "Safety Branch", 18, True, GOLD, PP_ALIGN.CENTER)
-    add_text_box(s1, Inches(1.0), Inches(5.30), Inches(11.3), Inches(0.35), "Central Railway  •  Solapur Division", 14, False, RGBColor(0x90, 0xCA, 0xF9), PP_ALIGN.CENTER)
-    add_text_box(s1, Inches(1.0), Inches(6.70), Inches(11.3), Inches(0.30), "CONFIDENTIAL – For Official Use Only", 11, False, RGBColor(0x64, 0xB5, 0xF6), PP_ALIGN.CENTER)
-
-    # ===================== SLIDE 2: EXECUTIVE SUMMARY =====================
-    s2 = prs.slides.add_slide(blank_layout)
-    add_shape(s2, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
-    add_content_header_footer(s2, 2)
-    period = f"{from_date.strftime('%d %b %Y')}  –  {to_date.strftime('%d %b %Y')}"
-    add_text_box(s2, Inches(0.4), Inches(1.05), Inches(8), Inches(0.28), "Department: All Departments", 12, True, NAVY)
-    add_text_box(s2, Inches(0.4), Inches(1.30), Inches(8), Inches(0.25), f"Period: {period}", 10, False, GRAY)
-    add_shape(s2, Inches(0.4), Inches(1.60), Inches(12.5), Inches(0.02), GOLD)
-
-    kpis = [
-        (f"{total_cases:,}", "Total Cases", NAVY),
-        (top_stn, "Top Station", PRIMARY),
-        (f"{top_stn_cases:,}", "Top Station Cases", ACCENT),
-        (str(unique_stn), "Unique Stations", TEAL),
-    ]
-    card_w = Inches(2.9)
-    for i, (val, label, color) in enumerate(kpis):
-        left = Inches(0.4 + i * 3.2)
-        add_shape(s2, left, Inches(1.85), card_w, Inches(1.10), WHITE)
-        add_shape(s2, left, Inches(1.85), Inches(0.09), Inches(1.10), color)
-        add_shape(s2, left, Inches(1.85), card_w, Inches(0.025), GOLD)
-        add_text_box(s2, left + Inches(0.2), Inches(2.00), card_w - Inches(0.3), Inches(0.50), val, 24, True, NAVY, PP_ALIGN.CENTER)
-        add_text_box(s2, left + Inches(0.2), Inches(2.50), card_w - Inches(0.3), Inches(0.30), label, 12, False, GRAY, PP_ALIGN.CENTER)
-
-    add_shape(s2, Inches(0.4), Inches(3.20), Inches(6.1), Inches(3.55), WHITE)
-    add_shape(s2, Inches(0.4), Inches(3.20), Inches(6.1), Inches(0.025), GOLD)
-    add_text_box(s2, Inches(0.6), Inches(3.35), Inches(5.7), Inches(0.32), "TOP 8 STATIONS", 13, True, PRIMARY)
-    if not df.empty and 'STATION' in df.columns:
-        top8 = df['STATION'].value_counts().head(8)
-        y = 3.80
-        for stn, cnt in top8.items():
-            pct = (cnt / total_cases * 100) if total_cases else 0
-            add_text_box(s2, Inches(0.7), Inches(y), Inches(3.0), Inches(0.28), str(stn)[:20], 12, False, DARK)
-            add_text_box(s2, Inches(3.9), Inches(y), Inches(1.2), Inches(0.28), f"{cnt:,}", 12, True, PRIMARY, PP_ALIGN.RIGHT)
-            add_text_box(s2, Inches(5.2), Inches(y), Inches(1.0), Inches(0.28), f"{pct:.1f}%", 11, False, GRAY, PP_ALIGN.RIGHT)
-            y += 0.33
-
-    add_shape(s2, Inches(6.8), Inches(3.20), Inches(6.1), Inches(3.55), WHITE)
-    add_shape(s2, Inches(6.8), Inches(3.20), Inches(6.1), Inches(0.025), GOLD)
-    add_text_box(s2, Inches(7.0), Inches(3.35), Inches(5.7), Inches(0.32), "TOP ERROR CATEGORIES", 13, True, PRIMARY)
-    if not df.empty and 'ERROR MAIN CATEGORY' in df.columns:
-        top_err = df['ERROR MAIN CATEGORY'].value_counts().head(8)
-        y = 3.80
-        for err, cnt in top_err.items():
-            pct = (cnt / total_cases * 100) if total_cases else 0
-            add_text_box(s2, Inches(7.1), Inches(y), Inches(3.5), Inches(0.28), str(err)[:28], 12, False, DARK)
-            add_text_box(s2, Inches(10.7), Inches(y), Inches(1.0), Inches(0.28), f"{cnt:,}", 12, True, PRIMARY, PP_ALIGN.RIGHT)
-            add_text_box(s2, Inches(11.8), Inches(y), Inches(0.9), Inches(0.28), f"{pct:.1f}%", 11, False, GRAY, PP_ALIGN.RIGHT)
-            y += 0.33
-
-    # ---------- chart helpers ----------
-    def create_multicolor_vbar(categories, values, palette="mixed"):
-        fig, ax = plt.subplots(figsize=(11, 4.55), facecolor='#FFFFFF')
-        ax.set_facecolor('#FFFFFF')
-        x = np.arange(len(categories))
-        if palette == "stations":
-            colors = ['#01579B', '#0277BD', '#0288D1', '#039BE5', '#00ACC1',
-                      '#00897B', '#43A047', '#7CB342', '#C0CA33', '#F9A825']
-        elif palette == "errors":
-            colors = ['#C62828', '#D84315', '#EF6C00', '#F9A825', '#FDD835',
-                      '#7CB342', '#00897B', '#0277BD']
-        else:
-            colors = ['#01579B', '#00695C', '#4527A0', '#C62828', '#EF6C00', '#546E7A']
-        colors = colors[:len(categories)]
-        bars = ax.bar(x, values, color=colors, width=0.65, edgecolor='white', linewidth=0.7)
-        ax.set_xticks(x)
-        wrapped = ["\n".join(textwrap.wrap(str(l).replace("\n", " ").strip(), width=14,
-                                           break_long_words=False, break_on_hyphens=False)) for l in categories]
-        ax.set_xticklabels(wrapped, fontsize=8.5, rotation=0, ha='center', multialignment='center', color='#0D1B2A')
-        ax.set_ylabel("Number of Cases", fontsize=11, color='#546E7A')
-        ax.spines['top'].set_visible(False)
-        ax.spines['right'].set_visible(False)
-        ax.spines['left'].set_color('#CFD8DC')
-        ax.spines['bottom'].set_color('#CFD8DC')
-        ax.tick_params(colors='#546E7A')
-        ax.yaxis.grid(True, linestyle='--', alpha=0.35, color='#B0BEC5')
-        ax.set_axisbelow(True)
-        for bar, val in zip(bars, values):
-            ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + max(values)*0.02 if values else 0.5,
-                    f'{int(val)}', ha='center', va='bottom', fontsize=9, color='#0D2137', fontweight='medium')
-        plt.tight_layout(rect=[0.02, 0.16, 0.99, 0.98])
-        buf = BytesIO()
-        fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', facecolor=fig.get_facecolor())
-        plt.close(fig)
-        buf.seek(0)
-        return buf
-
-    def create_hbar_pct(labels, values):
-        fig, ax = plt.subplots(figsize=(11, 4.6), facecolor='#FFFFFF')
-        ax.set_facecolor('#FFFFFF')
-        y = np.arange(len(labels))
-        colors = plt.cm.Blues(np.linspace(0.45, 0.90, len(labels)))[::-1]
-        bars = ax.barh(y, values, color=colors, height=0.62, edgecolor='white')
-        ax.set_yticks(y)
-        ax.set_yticklabels([str(l)[:28] for l in labels], fontsize=9)
-        ax.set_xlabel("% of Total Cases", fontsize=10, color='#546E7A')
-        ax.set_xlim(0, max(values) * 1.18 if len(values) else 10)
-        ax.spines['top'].set_visible(False)
-        ax.spines['right'].set_visible(False)
-        ax.spines['left'].set_color('#CFD8DC')
-        ax.spines['bottom'].set_color('#CFD8DC')
-        ax.tick_params(colors='#546E7A')
-        ax.xaxis.grid(True, linestyle='--', alpha=0.35)
-        ax.set_axisbelow(True)
-        for bar, val in zip(bars, values):
-            ax.text(val + max(values)*0.015 if values else 0.1, bar.get_y() + bar.get_height()/2,
-                    f"{val:.1f}%", va='center', fontsize=9, color='#0D1B2A')
-        plt.tight_layout()
-        buf = BytesIO()
-        fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', facecolor=fig.get_facecolor())
-        plt.close(fig)
-        buf.seek(0)
-        return buf
-
-    def create_heatmap(pivot_df):
-        fig, ax = plt.subplots(figsize=(11.5, 4.7), facecolor='#FFFFFF')
-        data = pivot_df.values.astype(float)
-        im = ax.imshow(data, cmap='YlOrRd', aspect='auto')
-        ax.set_xticks(np.arange(pivot_df.shape[1]))
-        ax.set_yticks(np.arange(pivot_df.shape[0]))
-        ax.set_xticklabels([str(c)[:14] for c in pivot_df.columns], fontsize=8, rotation=30, ha='right')
-        ax.set_yticklabels([str(r)[:22] for r in pivot_df.index], fontsize=8)
-        vmax = data.max() if data.size else 1
-        for i in range(data.shape[0]):
-            for j in range(data.shape[1]):
-                val = int(data[i, j])
-                if val > 0:
-                    ax.text(j, i, str(val), ha='center', va='center',
-                            color='white' if data[i, j] > vmax * 0.55 else '#0D1B2A', fontsize=8)
-        ax.set_title("Cases by Error Category x Department", fontsize=11, color='#01579B', pad=8)
-        plt.colorbar(im, ax=ax, fraction=0.03, pad=0.02)
-        plt.tight_layout()
-        buf = BytesIO()
-        fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', facecolor=fig.get_facecolor())
-        plt.close(fig)
-        buf.seek(0)
-        return buf
-
-    # ===================== SLIDE 3: Top Stations =====================
-    s3 = prs.slides.add_slide(blank_layout)
-    add_shape(s3, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
-    add_content_header_footer(s3, 3)
-    add_text_box(s3, Inches(0.4), Inches(1.05), Inches(12), Inches(0.35), "Top 10 Stations by Cases", 16, True, NAVY)
-    add_shape(s3, Inches(0.4), Inches(1.40), Inches(3.5), Inches(0.025), ACCENT)
-    if not df.empty and 'STATION' in df.columns:
-        top10 = df['STATION'].value_counts().head(10)
-        img = create_multicolor_vbar(list(top10.index), list(top10.values), "stations")
-        s3.shapes.add_picture(img, Inches(0.5), Inches(1.60), width=Inches(12.3))
-
-    # ===================== SLIDE 4: Top Errors =====================
-    s4 = prs.slides.add_slide(blank_layout)
-    add_shape(s4, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
-    add_content_header_footer(s4, 4)
-    add_text_box(s4, Inches(0.4), Inches(1.05), Inches(12), Inches(0.35), "Top Error Categories", 16, True, NAVY)
-    add_shape(s4, Inches(0.4), Inches(1.40), Inches(3.5), Inches(0.025), ACCENT)
-    if not df.empty and 'ERROR MAIN CATEGORY' in df.columns:
-        top_err = df['ERROR MAIN CATEGORY'].value_counts().head(8)
-        img = create_multicolor_vbar([str(x) for x in top_err.index], list(top_err.values), "errors")
-        s4.shapes.add_picture(img, Inches(0.5), Inches(1.60), width=Inches(12.3))
-
-    # ===================== SLIDE 5: Departments =====================
-    s5 = prs.slides.add_slide(blank_layout)
-    add_shape(s5, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
-    add_content_header_footer(s5, 5)
-    add_text_box(s5, Inches(0.4), Inches(1.05), Inches(12), Inches(0.35), "Department-wise Cases", 16, True, NAVY)
-    add_shape(s5, Inches(0.4), Inches(1.40), Inches(3.5), Inches(0.025), ACCENT)
-    if not df.empty and 'DEPARTMENT' in df.columns:
-        dept = df['DEPARTMENT'].value_counts().head(8)
-        img = create_multicolor_vbar([str(x) for x in dept.index], list(dept.values), "depts")
-        s5.shapes.add_picture(img, Inches(0.5), Inches(1.60), width=Inches(12.3))
-
-    # ===================== SLIDE 6: Department Contribution % =====================
-    s6 = prs.slides.add_slide(blank_layout)
-    add_shape(s6, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
-    add_content_header_footer(s6, 6)
-    add_text_box(s6, Inches(0.4), Inches(1.05), Inches(12), Inches(0.35), "Department Contribution Analysis (% of Total Cases)", 16, True, NAVY)
-    add_shape(s6, Inches(0.4), Inches(1.40), Inches(4.2), Inches(0.025), ACCENT)
-
-    if not df.empty and 'DEPARTMENT' in df.columns and total_cases > 0:
-        dept_counts = df['DEPARTMENT'].value_counts()
-        pcts = (dept_counts / total_cases * 100).round(1)
-        img = create_hbar_pct(list(pcts.index[:8]), list(pcts.values[:8]))
-        s6.shapes.add_picture(img, Inches(0.35), Inches(1.55), width=Inches(7.6))
-
-        add_shape(s6, Inches(8.2), Inches(1.55), Inches(4.7), Inches(5.2), WHITE)
-        add_shape(s6, Inches(8.2), Inches(1.55), Inches(4.7), Inches(0.025), GOLD)
-        add_text_box(s6, Inches(8.4), Inches(1.70), Inches(4.3), Inches(0.30), "CONTRIBUTION TABLE", 12, True, PRIMARY)
-        y = 2.15
-        add_text_box(s6, Inches(8.4), Inches(y), Inches(2.4), Inches(0.25), "Department", 10, True, GRAY)
-        add_text_box(s6, Inches(10.7), Inches(y), Inches(0.9), Inches(0.25), "Cases", 10, True, GRAY, PP_ALIGN.RIGHT)
-        add_text_box(s6, Inches(11.6), Inches(y), Inches(1.0), Inches(0.25), "Share", 10, True, GRAY, PP_ALIGN.RIGHT)
-        y += 0.32
-        for dept_name, cnt in dept_counts.head(10).items():
-            pct = (cnt / total_cases * 100)
-            add_text_box(s6, Inches(8.4), Inches(y), Inches(2.4), Inches(0.28), str(dept_name)[:20], 11, False, DARK)
-            add_text_box(s6, Inches(10.7), Inches(y), Inches(0.9), Inches(0.28), f"{cnt:,}", 11, True, PRIMARY, PP_ALIGN.RIGHT)
-            add_text_box(s6, Inches(11.6), Inches(y), Inches(1.0), Inches(0.28), f"{pct:.1f}%", 11, False, GRAY, PP_ALIGN.RIGHT)
-            y += 0.30
-    else:
-        add_text_box(s6, Inches(0.5), Inches(3.0), Inches(12), Inches(0.4), "No department data available.", 14, False, GRAY)
-
-    # ===================== SLIDE 7: Error x Department Heatmap =====================
-    s7 = prs.slides.add_slide(blank_layout)
-    add_shape(s7, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
-    add_content_header_footer(s7, 7)
-    add_text_box(s7, Inches(0.4), Inches(1.05), Inches(12), Inches(0.35), "Error Category Contribution by Department", 16, True, NAVY)
-    add_shape(s7, Inches(0.4), Inches(1.40), Inches(4.5), Inches(0.025), ACCENT)
-
-    if (not df.empty and 'ERROR MAIN CATEGORY' in df.columns and 'DEPARTMENT' in df.columns):
-        top_errors = df['ERROR MAIN CATEGORY'].value_counts().head(8).index.tolist()
-        top_depts = df['DEPARTMENT'].value_counts().head(6).index.tolist()
-        sub = df[df['ERROR MAIN CATEGORY'].isin(top_errors) & df['DEPARTMENT'].isin(top_depts)]
-        if not sub.empty:
-            pivot = (sub.groupby(['ERROR MAIN CATEGORY', 'DEPARTMENT'])
-                       .size()
-                       .unstack(fill_value=0)
-                       .reindex(index=top_errors, columns=top_depts, fill_value=0))
-            img = create_heatmap(pivot)
-            s7.shapes.add_picture(img, Inches(0.4), Inches(1.55), width=Inches(12.5))
-        else:
-            add_text_box(s7, Inches(0.5), Inches(3.0), Inches(12), Inches(0.4), "Insufficient cross-tab data.", 14, False, GRAY)
-    else:
-        add_text_box(s7, Inches(0.5), Inches(3.0), Inches(12), Inches(0.4), "Error / Department columns missing.", 14, False, GRAY)
-
-    # ===================== SLIDE 8: Per-Department Top Errors =====================
-    s8 = prs.slides.add_slide(blank_layout)
-    add_shape(s8, Inches(0), Inches(0), Inches(13.333), Inches(7.5), OFF_WHITE)
-    add_content_header_footer(s8, 8)
-    add_text_box(s8, Inches(0.4), Inches(1.05), Inches(12), Inches(0.35), "Top Errors within each Department", 16, True, NAVY)
-    add_shape(s8, Inches(0.4), Inches(1.40), Inches(4.2), Inches(0.025), ACCENT)
-
-    if not df.empty and 'DEPARTMENT' in df.columns and 'ERROR MAIN CATEGORY' in df.columns:
-        top_depts = df['DEPARTMENT'].value_counts().head(4).index.tolist()
-        col_w = 3.05
-        for idx, dept_name in enumerate(top_depts):
-            left = 0.35 + idx * (col_w + 0.15)
-            add_shape(s8, Inches(left), Inches(1.55), Inches(col_w), Inches(5.25), WHITE)
-            add_shape(s8, Inches(left), Inches(1.55), Inches(col_w), Inches(0.025), GOLD)
-            add_shape(s8, Inches(left), Inches(1.55), Inches(col_w), Inches(0.42), PRIMARY)
-            add_text_box(s8, Inches(left + 0.08), Inches(1.62), Inches(col_w - 0.16), Inches(0.32),
-                         str(dept_name)[:22], 11, True, WHITE, PP_ALIGN.CENTER)
-
-            dept_df = df[df['DEPARTMENT'] == dept_name]
-            dept_total = len(dept_df)
-            err_vc = dept_df['ERROR MAIN CATEGORY'].value_counts().head(6)
-            y = 2.15
-            add_text_box(s8, Inches(left + 0.1), Inches(y), Inches(col_w - 0.2), Inches(0.25),
-                         f"Total: {dept_total:,} cases", 10, False, GRAY)
-            y += 0.35
-            for err, cnt in err_vc.items():
-                pct = (cnt / dept_total * 100) if dept_total else 0
-                add_text_box(s8, Inches(left + 0.12), Inches(y), Inches(col_w - 1.4), Inches(0.28),
-                             str(err)[:20], 10, False, DARK)
-                add_text_box(s8, Inches(left + col_w - 1.25), Inches(y), Inches(0.55), Inches(0.28),
-                             f"{cnt}", 10, True, PRIMARY, PP_ALIGN.RIGHT)
-                add_text_box(s8, Inches(left + col_w - 0.70), Inches(y), Inches(0.55), Inches(0.28),
-                             f"{pct:.0f}%", 10, False, GRAY, PP_ALIGN.RIGHT)
-                y += 0.32
-    else:
-        add_text_box(s8, Inches(0.5), Inches(3.0), Inches(12), Inches(0.4), "No data for per-department error breakdown.", 14, False, GRAY)
-
-    buffer = BytesIO()
-    prs.save(buffer)
-    buffer.seek(0)
-    return buffer
-
+    return rec_base, rec_summary, time_col, has_time_data
 
 # ====================== SESSION STATE ======================
 if "logged_in" not in st.session_state:
@@ -1738,10 +1571,14 @@ def load_data_from_gsheet():
             df['DATE'] = pd.to_datetime(df['DATE'], errors='coerce')
             df['MONTH'] = df['DATE'].dt.strftime('%B')
             df['YEAR_MONTH'] = df['DATE'].dt.to_period('M').astype(str)
-        if 'STATION' in df.columns and 'DEPARTMENT' in df.columns:
-            df['JURISDICTION'] = df.apply(lambda row: get_jurisdiction(row['STATION'], row['DEPARTMENT']), axis=1)
+        df['JURISDICTION'] = assign_jurisdiction_fast(df)
+
+        # Pre-compute lowercase search blob once to make live search instantaneous
+        search_cols = [c for c in ['STATION', 'DL FAULT MESSAGE', 'REMARKS GIVEN BY S&T', 'ERROR MAIN CATEGORY', 'JURISDICTION'] if c in df.columns]
+        if search_cols:
+            df['_SEARCH_BLOB'] = df[search_cols].fillna('').astype(str).agg(' | '.join, axis=1).str.lower()
         else:
-            df['JURISDICTION'] = "Unclassified"
+            df['_SEARCH_BLOB'] = ""
         return df
     except Exception as e:
         st.error(f"Failed to load data: {e}")
@@ -1757,39 +1594,24 @@ def refresh_data():
 if not st.session_state.logged_in:
     login_page()
 else:
+    # Clean, high-contrast, glare-free header banner (no background watermark illusion)
     st.markdown(f"""
-    <div class="watermark">
-        <img src="{IR_LOGO_URL}" alt="Central Railway Logo Watermark">
-    </div>
-    """, unsafe_allow_html=True)
-
-    # ========== HEADER ==========
-    st.markdown(
-        f"""
-        <div style="width: 100%; display: flex; justify-content: center; align-items: center; margin: 10px 0 5px 0;">
-            <img src="{IR_LOGO_URL}" width="200" style="display: block; margin: 0 auto;">
+    <div class="header-card">
+        <div class="header-left">
+            <img src="{IR_LOGO_URL}" width="72" alt="Central Railway Logo" style="background:white; padding:6px; border-radius:10px;">
+            <div>
+                <div class="drishti-title">DRISHTI</div>
+                <div class="drishti-fullform">
+                    <b>D</b>ata <b>L</b>ogger <b>R</b>eport of <b>I</b>dentified <b>S</b>ignificant <b>T</b>echnical <b>H</b>appenings &amp; <b>I</b>nsights
+                </div>
+            </div>
         </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    st.markdown('<div class="drishti-title">DRISHTI</div>', unsafe_allow_html=True)
-    st.markdown('<div class="drishti-line"></div>', unsafe_allow_html=True)
-    st.markdown("""
-    <div class="drishti-fullform">
-        <b>D</b>ata <b>L</b>ogger <b>R</b>eport of <b>I</b>dentified <b>S</b>ignificant <b>T</b>echnical <b>H</b>appenings &amp; <b>I</b>nsights
+        <div class="brand-badge">
+            <b>Central Railway • Solapur Division</b><br>
+            Safety Branch &nbsp;|&nbsp; User: <b>{st.session_state.user_name}</b>
+        </div>
     </div>
     """, unsafe_allow_html=True)
-
-    st.markdown("""
-    <div class="train-emoji-container">
-        <div class="train-track">🚄 🚄 🚄 🚄</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.markdown('<p class="brand-line">Central Railway &nbsp;•&nbsp; Solapur Division &nbsp;•&nbsp; Safety Branch</p>', unsafe_allow_html=True)
-    st.caption(f"**Logged in as:** {st.session_state.user_name}")
-    st.divider()
 
     df_original = load_data_from_gsheet()
 
@@ -1797,6 +1619,8 @@ else:
         st.header("🔧 Controls")
         if st.button("🔄 Refresh Data", type="primary", use_container_width=True):
             refresh_data()
+        st.caption(f"Total records loaded: **{len(df_original):,}**")
+
     # ====================== LIVE FILTERS ======================
     st.markdown("### 🔍 Live Filters")
     col_f1 = st.columns([2, 2, 2, 2])
@@ -1824,53 +1648,48 @@ else:
         jurisdictions = sorted(df_original['JURISDICTION'].dropna().unique().tolist()) if 'JURISDICTION' in df_original.columns else []
         selected_jurisdictions = st.multiselect("JURISDICTION", options=jurisdictions, default=[], key="jur_key")
 
-    col_date = st.columns([2, 2, 1])
+    col_date = st.columns([2, 2, 3])
     with col_date[0]:
         min_date = df_original['DATE'].min().date() if (not df_original.empty and 'DATE' in df_original.columns and pd.notna(df_original['DATE'].min())) else pd.Timestamp.now().date()
         from_date = st.date_input("FROM DATE", value=min_date, key="from_date_key")
     with col_date[1]:
         max_date = df_original['DATE'].max().date() if (not df_original.empty and 'DATE' in df_original.columns and pd.notna(df_original['DATE'].max())) else pd.Timestamp.now().date()
         to_date = st.date_input("TO DATE", value=max_date, key="to_date_key")
+    with col_date[2]:
+        search_text = st.text_input(
+            "🔎 Quick Keyword Search",
+            placeholder="Search station, fault message, remark...",
+            key="global_search"
+        )
 
-    # ====================== GLOBAL SEARCH ======================
-    st.markdown("### 🔎 Global Search")
-    search_text = st.text_input(
-        "Search across Station, Fault Message, Remarks, Error Category, Jurisdiction",
-        placeholder="Type any keyword (e.g. SUR, Signal Failure, Pending...)",
-        key="global_search"
-    )
+    # Fast boolean mask filtering (avoids copying intermediate dataframes multiple times)
+    mask_base = pd.Series(True, index=df_original.index)
+    if selected_stations and 'STATION' in df_original.columns:
+        mask_base &= df_original['STATION'].isin(selected_stations)
+    if selected_errors and 'ERROR MAIN CATEGORY' in df_original.columns:
+        mask_base &= df_original['ERROR MAIN CATEGORY'].isin(selected_errors)
+    if selected_categories and 'DEPARTMENT' in df_original.columns:
+        mask_base &= df_original['DEPARTMENT'].isin(selected_categories)
+    if selected_fault and 'DL FAULT MESSAGE' in df_original.columns:
+        mask_base &= df_original['DL FAULT MESSAGE'].isin(selected_fault)
+    if selected_remark and 'REMARKS GIVEN BY S&T' in df_original.columns:
+        mask_base &= df_original['REMARKS GIVEN BY S&T'].isin(selected_remark)
+    if selected_jurisdictions and 'JURISDICTION' in df_original.columns:
+        mask_base &= df_original['JURISDICTION'].isin(selected_jurisdictions)
+    if st.session_state.map_selected_station and 'STATION' in df_original.columns:
+        mask_base &= (df_original['STATION'] == st.session_state.map_selected_station)
+    if search_text and search_text.strip():
+        mask_base &= df_original['_SEARCH_BLOB'].str.contains(search_text.strip().lower(), na=False, regex=False)
 
-    st.divider()
+    forecast_base_df = df_original.loc[mask_base].drop(columns=['_SEARCH_BLOB'], errors='ignore')
 
-    def apply_category_filters(df):
-        out = df.copy()
-        if selected_stations and 'STATION' in out.columns:
-            out = out[out['STATION'].isin(selected_stations)]
-        if selected_errors and 'ERROR MAIN CATEGORY' in out.columns:
-            out = out[out['ERROR MAIN CATEGORY'].isin(selected_errors)]
-        if selected_categories and 'DEPARTMENT' in out.columns:
-            out = out[out['DEPARTMENT'].isin(selected_categories)]
-        if selected_fault and 'DL FAULT MESSAGE' in out.columns:
-            out = out[out['DL FAULT MESSAGE'].isin(selected_fault)]
-        if selected_remark and 'REMARKS GIVEN BY S&T' in out.columns:
-            out = out[out['REMARKS GIVEN BY S&T'].isin(selected_remark)]
-        if selected_jurisdictions and 'JURISDICTION' in out.columns:
-            out = out[out['JURISDICTION'].isin(selected_jurisdictions)]
-        if st.session_state.map_selected_station and 'STATION' in out.columns:
-            out = out[out['STATION'] == st.session_state.map_selected_station]
-        return out
+    mask_dated = mask_base.copy()
+    if 'DATE' in df_original.columns:
+        mask_dated &= (df_original['DATE'].dt.date >= from_date) & (df_original['DATE'].dt.date <= to_date)
+    if selected_months and 'MONTH' in df_original.columns:
+        mask_dated &= df_original['MONTH'].isin(selected_months)
 
-    forecast_base_df = apply_category_filters(df_original)
-    filtered_df = forecast_base_df.copy()
-    if 'DATE' in filtered_df.columns:
-        filtered_df = filtered_df[(filtered_df['DATE'].dt.date >= from_date) & (filtered_df['DATE'].dt.date <= to_date)]
-    if selected_months and 'MONTH' in filtered_df.columns:
-        filtered_df = filtered_df[filtered_df['MONTH'].isin(selected_months)]
-
-    # Apply global search
-    if search_text:
-        filtered_df = apply_global_search(filtered_df, search_text)
-        forecast_base_df = apply_global_search(forecast_base_df, search_text)
+    filtered_df = df_original.loc[mask_dated].drop(columns=['_SEARCH_BLOB'], errors='ignore')
 
     cat_sum = pd.DataFrame()
     error_sum = pd.DataFrame()
@@ -1885,8 +1704,8 @@ else:
 
     st.divider()
 
-    tab_overview, tab_forecast, tab_recurrence, tab_map, tab_assistant = st.tabs(
-        ["📊 Overview Dashboard", "🔮 Forecast (3 Months)", "🔁 Recurrence & Analysis", "🗺️ Map View", "🤖 Assistant"]
+    tab_overview, tab_recurrence, tab_forecast, tab_map, tab_assistant = st.tabs(
+        ["📊 Overview Dashboard", "🔁 Repeated Cases", "🔮 Forecast (3 Months)", "🗺️ Map View", "🤖 Assistant"]
     )
 
     # ====================== OVERVIEW TAB ======================
@@ -1919,14 +1738,14 @@ else:
             if not filtered_df.empty and 'STATION' in filtered_df.columns:
                 top15 = filtered_df['STATION'].value_counts().nlargest(15).reset_index()
                 top15.columns = ['STATION', 'Cases']
-                fig = px.bar(top15, x='STATION', y='Cases', text='Cases', color='Cases', color_continuous_scale='RdYlGn_r')
-                fig.update_layout(height=480, xaxis_tickangle=45, paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+                fig = px.bar(top15, x='STATION', y='Cases', text='Cases', color='Cases', color_continuous_scale='Blues')
+                fig.update_layout(height=460, xaxis_tickangle=45, paper_bgcolor='#FFFFFF', plot_bgcolor='#FFFFFF', font=dict(color='#102A43', size=14))
                 st.plotly_chart(fig, use_container_width=True)
         with col_g2:
             st.markdown('<p class="section-header">Station Summary</p>', unsafe_allow_html=True)
             if not filtered_df.empty and 'STATION' in filtered_df.columns:
                 summary = filtered_df.groupby('STATION').size().reset_index(name='Cases').sort_values('Cases', ascending=False)
-                st.dataframe(summary.style.format({"Cases": "{:,}"}).background_gradient(subset=['Cases'], cmap='YlOrRd'), use_container_width=True, hide_index=True)
+                st.dataframe(summary.style.format({"Cases": "{:,}"}).background_gradient(subset=['Cases'], cmap='Blues'), use_container_width=True, hide_index=True, height=460)
 
         st.markdown("---")
         st.markdown('<p class="section-header">📊 Distribution Charts</p>', unsafe_allow_html=True)
@@ -1937,7 +1756,7 @@ else:
                 dept_plot = cat_sum.sort_values('Cases', ascending=True)
                 fig_dept = px.bar(dept_plot, x='Cases', y='DEPARTMENT', orientation='h', text='Cases', color='Cases', color_continuous_scale='Blues')
                 fig_dept.update_traces(textposition='outside', cliponaxis=False)
-                fig_dept.update_layout(height=400, showlegend=False, coloraxis_showscale=False, xaxis_title="Cases", yaxis_title="", margin=dict(t=30, b=30, l=20, r=50), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+                fig_dept.update_layout(height=400, showlegend=False, coloraxis_showscale=False, xaxis_title="Cases", yaxis_title="", margin=dict(t=20, b=20, l=10, r=45), paper_bgcolor='#FFFFFF', plot_bgcolor='#FFFFFF', font=dict(color='#102A43', size=13))
                 st.plotly_chart(fig_dept, use_container_width=True)
             else:
                 st.info("No Department data")
@@ -1947,7 +1766,7 @@ else:
                 err_plot = error_sum.head(12).sort_values('Cases', ascending=True)
                 fig_err = px.bar(err_plot, x='Cases', y='ERROR MAIN CATEGORY', orientation='h', text='Cases', color='Cases', color_continuous_scale='Oranges')
                 fig_err.update_traces(textposition='outside', cliponaxis=False)
-                fig_err.update_layout(height=400, showlegend=False, coloraxis_showscale=False, xaxis_title="Cases", yaxis_title="", margin=dict(t=30, b=30, l=20, r=50), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+                fig_err.update_layout(height=400, showlegend=False, coloraxis_showscale=False, xaxis_title="Cases", yaxis_title="", margin=dict(t=20, b=20, l=10, r=45), paper_bgcolor='#FFFFFF', plot_bgcolor='#FFFFFF', font=dict(color='#102A43', size=13))
                 st.plotly_chart(fig_err, use_container_width=True)
             else:
                 st.info("No Error data")
@@ -1957,7 +1776,7 @@ else:
                 jur_plot = jur_sum.head(12).sort_values('Cases', ascending=True)
                 fig_jur = px.bar(jur_plot, x='Cases', y='JURISDICTION', orientation='h', text='Cases', color='Cases', color_continuous_scale='Teal')
                 fig_jur.update_traces(textposition='outside', cliponaxis=False)
-                fig_jur.update_layout(height=400, showlegend=False, coloraxis_showscale=False, xaxis_title="Cases", yaxis_title="", margin=dict(t=30, b=30, l=20, r=50), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+                fig_jur.update_layout(height=400, showlegend=False, coloraxis_showscale=False, xaxis_title="Cases", yaxis_title="", margin=dict(t=20, b=20, l=10, r=45), paper_bgcolor='#FFFFFF', plot_bgcolor='#FFFFFF', font=dict(color='#102A43', size=13))
                 st.plotly_chart(fig_jur, use_container_width=True)
             else:
                 st.info("No Jurisdiction data")
@@ -1988,60 +1807,41 @@ else:
                 reverse=True
             )
 
-            # ---------- Cleaner Month Selection ----------
-            st.markdown("**Select Months**")
-            month_mode = st.radio(
-                "Month selection mode",
-                options=["Last 6 Months", "Last 12 Months", "All Months", "Custom Select"],
-                index=0,
-                horizontal=True,
-                key="month_mode"
-            )
+            col_m_sel1, col_m_sel2 = st.columns(2)
+            with col_m_sel1:
+                month_mode = st.radio(
+                    "Months to Display",
+                    options=["Last 6 Months", "Last 12 Months", "All Months", "Custom Select"],
+                    index=0,
+                    horizontal=True,
+                    key="month_mode"
+                )
+            with col_m_sel2:
+                error_mode = st.radio(
+                    "Error Types to Display",
+                    options=["All Important Errors", "All Errors", "Custom Select"],
+                    index=0,
+                    horizontal=True,
+                    key="error_mode"
+                )
 
             if month_mode == "Last 6 Months":
-                selected_months = available_months[:6]
+                mat_months = available_months[:6]
             elif month_mode == "Last 12 Months":
-                selected_months = available_months[:12]
+                mat_months = available_months[:12]
             elif month_mode == "All Months":
-                selected_months = available_months
-            else:  # Custom Select
-                selected_months = st.multiselect(
-                    "Choose specific months",
-                    options=available_months,
-                    default=available_months[:6],
-                    key="matrix_months_custom"
-                )
-
-            # ---------- Error Type with "All" option ----------
-            st.markdown("**Select Error Types**")
-            error_mode = st.radio(
-                "Error selection mode",
-                options=["All Important Errors", "All Errors", "Custom Select"],
-                index=0,
-                horizontal=True,
-                key="error_mode"
-            )
+                mat_months = available_months
+            else:
+                mat_months = st.multiselect("Choose specific months", options=available_months, default=available_months[:6], key="matrix_months_custom")
 
             if error_mode == "All Important Errors":
-                selected_errors = [e for e in preferred_errors if e in available_errors]
-                if not selected_errors:
-                    selected_errors = available_errors[:6]
+                mat_errors = [e for e in preferred_errors if e in available_errors] or available_errors[:6]
             elif error_mode == "All Errors":
-                selected_errors = available_errors
-            else:  # Custom Select
-                selected_errors = st.multiselect(
-                    "Choose specific error types",
-                    options=available_errors,
-                    default=[e for e in preferred_errors if e in available_errors] or available_errors[:5],
-                    key="matrix_errors_custom"
-                )
-
-            if selected_months and selected_errors:
-                st.caption(f"Showing **{len(selected_months)} months** × **{len(selected_errors)} error types**")
-
-            if not selected_months or not selected_errors:
-                st.info("Please select at least one Month and one Error Type.")
+                mat_errors = available_errors
             else:
+                mat_errors = st.multiselect("Choose specific error types", options=available_errors, default=[e for e in preferred_errors if e in available_errors] or available_errors[:5], key="matrix_errors_custom")
+
+            if mat_months and mat_errors:
                 def clean_dept(x):
                     x = str(x).upper().strip()
                     if any(k in x for k in ['S&T', 'SNT', 'SIGNAL']):
@@ -2055,152 +1855,29 @@ else:
                     return 'OTHERS'
 
                 matrix_df['DeptClean'] = matrix_df['DEPARTMENT'].apply(clean_dept) if 'DEPARTMENT' in matrix_df.columns else 'OTHERS'
-
                 final_parts = []
-
-                for err in selected_errors:
-                    err_data = matrix_df[
-                        (matrix_df['ERROR MAIN CATEGORY'] == err) &
-                        (matrix_df['MonthLabel'].isin(selected_months))
-                    ]
-
+                for err in mat_errors:
+                    err_data = matrix_df[(matrix_df['ERROR MAIN CATEGORY'] == err) & (matrix_df['MonthLabel'].isin(mat_months))]
                     if err_data.empty:
-                        pivot = pd.DataFrame(index=selected_months, columns=['S&T', 'OPTG', 'ENGG', 'TRD', 'OTHERS']).fillna(0)
+                        pivot = pd.DataFrame(0, index=mat_months, columns=['S&T', 'OPTG', 'ENGG', 'TRD', 'OTHERS'])
                     else:
                         pivot = (
                             err_data.groupby(['MonthLabel', 'DeptClean'])
                             .size()
                             .unstack(fill_value=0)
-                            .reindex(columns=['S&T', 'OPTG', 'ENGG', 'TRD', 'OTHERS'], fill_value=0)
+                            .reindex(index=mat_months, columns=['S&T', 'OPTG', 'ENGG', 'TRD', 'OTHERS'], fill_value=0)
                         )
-                        pivot = pivot.reindex(selected_months, fill_value=0)
-
-                    pivot = pivot.rename(columns={
-                        'S&T': f'{err} - S&T',
-                        'OPTG': f'{err} - OPTG',
-                        'ENGG': f'{err} - ENGG',
-                        'TRD': f'{err} - TRD',
-                        'OTHERS': f'{err} - OTHERS'
-                    })
-
+                    pivot = pivot.rename(columns={c: f'{err} - {c}' for c in ['S&T', 'OPTG', 'ENGG', 'TRD', 'OTHERS']})
                     pivot.insert(0, f'Month ({err})', pivot.index)
-                    pivot = pivot.reset_index(drop=True)
-                    final_parts.append(pivot)
+                    final_parts.append(pivot.reset_index(drop=True))
 
                 if final_parts:
                     wide_table = pd.concat(final_parts, axis=1)
-
-                    st.dataframe(
-                        wide_table,
-                        use_container_width=True,
-                        height=420
-                    )
-
+                    st.dataframe(wide_table, use_container_width=True, height=380)
                     csv = wide_table.to_csv(index=False).encode('utf-8')
-                    st.download_button(
-                        label="⬇️ Download this Matrix (CSV)",
-                        data=csv,
-                        file_name=f"DRISHTI_Monthly_Matrix_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.csv",
-                        mime="text/csv"
-                    )
-        # ====================== ANIMATED TIME SERIES ======================
-        st.markdown("---")
-        st.markdown('<p class="section-header">🎬 Animated Monthly Cases by Station (Highest → Lowest every month)</p>', unsafe_allow_html=True)
+                    st.download_button("⬇️ Download Matrix (CSV)", data=csv, file_name=f"DRISHTI_Monthly_Matrix_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.csv", mime="text/csv")
 
-        if filtered_df.empty or 'STATION' not in filtered_df.columns or 'DATE' not in filtered_df.columns:
-            st.warning("Not enough data for animation.")
-        else:
-            anim_df = filtered_df.dropna(subset=['DATE', 'STATION']).copy()
-
-            col_anim1, col_anim2 = st.columns([2, 2])
-            with col_anim1:
-                top_n_anim = st.slider("Show Top N stations", 5, 25, 12, key="anim_topn")
-            with col_anim2:
-                anim_speed = st.select_slider("Animation Speed", options=["Very Slow", "Slow", "Normal", "Fast"], value="Slow", key="anim_speed")
-
-            speed_map = {"Very Slow": 1800, "Slow": 1400, "Normal": 1000, "Fast": 700}
-            frame_duration = speed_map[anim_speed]
-            transition_duration = int(frame_duration * 0.55)
-
-            monthly = anim_df.groupby(['STATION', pd.Grouper(key='DATE', freq='MS')]).size().reset_index(name='Value')
-            monthly['Month'] = monthly['DATE'].dt.strftime('%b %Y')
-            monthly = monthly.sort_values('DATE')
-
-            top_stations = (
-                monthly.groupby('STATION')['Value']
-                .sum()
-                .sort_values(ascending=False)
-                .head(top_n_anim)
-                .index
-                .tolist()
-            )
-            monthly = monthly[monthly['STATION'].isin(top_stations)]
-            monthly = monthly.sort_values(['DATE', 'Value'], ascending=[True, False])
-
-            if monthly.empty:
-                st.info("No data available for animation.")
-            else:
-                fig_anim = px.bar(
-                    monthly,
-                    x='STATION',
-                    y='Value',
-                    color='Value',
-                    animation_frame='Month',
-                    animation_group='STATION',
-                    range_y=[0, monthly['Value'].max() * 1.18],
-                    color_continuous_scale='RdYlGn_r',
-                    labels={'Value': 'Cases', 'STATION': 'Station'},
-                    title="Monthly Cases by Station — Highest → Lowest (changes every month)",
-                    text='Value'
-                )
-
-                fig_anim.update_traces(texttemplate='%{text:,}', textposition='outside', cliponaxis=False)
-
-                fig_anim.update_layout(
-                    height=600,
-                    xaxis_tickangle=-45,
-                    coloraxis_showscale=False,
-                    margin=dict(t=70, b=120),
-                    title_x=0.5,
-                    paper_bgcolor='rgba(0,0,0,0)',
-                    plot_bgcolor='rgba(0,0,0,0)',
-                    font_color='#0d1b2a',
-                    xaxis={'categoryorder': 'total descending'}
-                )
-
-                try:
-                    if (hasattr(fig_anim.layout, "updatemenus") and
-                        fig_anim.layout.updatemenus and
-                        len(fig_anim.layout.updatemenus) > 0 and
-                        fig_anim.layout.updatemenus[0].buttons and
-                        len(fig_anim.layout.updatemenus[0].buttons) > 0):
-
-                        fig_anim.layout.updatemenus[0].buttons[0].args[1]['frame']['duration'] = frame_duration
-                        fig_anim.layout.updatemenus[0].buttons[0].args[1]['transition']['duration'] = transition_duration
-                except Exception:
-                    pass
-
-                st.plotly_chart(fig_anim, use_container_width=True, config={'displaylogo': False})
-                st.caption(f"Current speed: **{anim_speed}** • Bars re-ordered Highest → Lowest every month")
-
-                st.markdown("")
-                col_dl1, col_dl2, col_dl3 = st.columns([1, 2, 1])
-                with col_dl2:
-                    html_bytes = fig_anim.to_html(
-                        full_html=True,
-                        include_plotlyjs='cdn',
-                        config={'displaylogo': False, 'responsive': True}
-                    ).encode('utf-8')
-
-                    st.download_button(
-                        label="⬇️ Download Animation (Interactive HTML)",
-                        data=html_bytes,
-                        file_name=f"DRISHTI_Animation_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.html",
-                        mime="text/html",
-                        type="primary",
-                        use_container_width=True
-                    )
-
+        # ====================== SUMMARY TABLES & DETAILED RECORDS ======================
         st.markdown("---")
         col_s1, col_s2, col_s3 = st.columns(3)
         with col_s1:
@@ -2228,86 +1905,265 @@ else:
             cols = [c for c in preferred_order if c in display_df.columns] + [c for c in display_df.columns if c not in preferred_order]
             st.dataframe(display_df[cols], use_container_width=True, hide_index=True)
 
+            # On-demand Report Exports (generated only on click so dashboard never lags)
             st.markdown("---")
-            col_btn1, col_btn2, col_btn3 = st.columns(3)
+            st.markdown('<p class="section-header">📥 Export Reports (On-Demand)</p>', unsafe_allow_html=True)
+            col_btn1, col_btn2, col_btn3, col_btn4 = st.columns(4)
+
             with col_btn1:
-                try:
-                    pdf_buffer = generate_one_page_report(filtered_df, from_date, to_date, st.session_state.user_name)
-                    dept_tag = "ALL"
-                    if selected_categories and len(selected_categories) == 1:
-                        dept_tag = str(selected_categories[0]).replace(" ", "_").replace("/", "-")[:20]
-                    elif selected_categories and len(selected_categories) > 1:
-                        dept_tag = f"{len(selected_categories)}DEPTS"
-                    st.download_button(label="📄 Health Report (PDF)", data=pdf_buffer,
-                                       file_name=f"DRISHTI_HealthReport_{dept_tag}_{pd.Timestamp.now().strftime('%d%b%Y_%H%M')}.pdf",
-                                       mime="application/pdf", type="primary", use_container_width=True)
-                except Exception as e:
-                    st.error(f"PDF generation error: {e}")
+                if st.button("📄 Prepare Health PDF", use_container_width=True, key="prep_pdf"):
+                    st.session_state["ready_pdf"] = True
+                if st.session_state.get("ready_pdf"):
+                    pdf_bytes = generate_one_page_report(filtered_df, from_date, to_date, st.session_state.user_name)
+                    st.download_button("⬇️ Download Health PDF", data=pdf_bytes, file_name=f"DRISHTI_HealthReport_{pd.Timestamp.now().strftime('%d%b%Y_%H%M')}.pdf", mime="application/pdf", use_container_width=True)
+
             with col_btn2:
-                output = BytesIO()
-                with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
-                    write_styled_sheet(writer, display_df[cols], 'Filtered_Records')
-                    if 'STATION' in filtered_df.columns:
-                        station_summary = filtered_df.groupby('STATION').size().reset_index(name='Cases').sort_values('Cases', ascending=False)
-                        write_styled_sheet(writer, station_summary, 'Station_Summary')
-                    if not error_sum.empty:
-                        write_styled_sheet(writer, error_sum, 'Error_Summary')
-                    if not cat_sum.empty:
-                        write_styled_sheet(writer, cat_sum, 'Category_Summary')
-                    if not jur_sum.empty:
-                        write_styled_sheet(writer, jur_sum, 'Jurisdiction_Summary')
-                output.seek(0)
-                st.download_button(label="⬇️ Download Excel Report", data=output.getvalue(),
-                                   file_name=f"DRISHTI_Report_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx",
-                                   mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                   type="primary", use_container_width=True)
+                if st.button("📊 Prepare Excel Report", use_container_width=True, key="prep_xlsx"):
+                    st.session_state["ready_xlsx"] = True
+                if st.session_state.get("ready_xlsx"):
+                    output = BytesIO()
+                    with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
+                        write_styled_sheet(writer, display_df[cols], 'Filtered_Records')
+                        if 'STATION' in filtered_df.columns:
+                            station_summary = filtered_df.groupby('STATION').size().reset_index(name='Cases').sort_values('Cases', ascending=False)
+                            write_styled_sheet(writer, station_summary, 'Station_Summary')
+                        if not error_sum.empty:
+                            write_styled_sheet(writer, error_sum, 'Error_Summary')
+                        if not cat_sum.empty:
+                            write_styled_sheet(writer, cat_sum, 'Category_Summary')
+                        if not jur_sum.empty:
+                            write_styled_sheet(writer, jur_sum, 'Jurisdiction_Summary')
+                    st.download_button("⬇️ Download Excel Report", data=output.getvalue(), file_name=f"DRISHTI_Report_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+
             with col_btn3:
-                try:
-                    img_buf = generate_summary_image(filtered_df, from_date, to_date, st.session_state.user_name)
-                    st.download_button(label="🖼️ Export Snapshot (PNG)", data=img_buf,
-                                       file_name=f"DRISHTI_Snapshot_{pd.Timestamp.now().strftime('%d%b%Y_%H%M')}.png",
-                                       mime="image/png", type="secondary", use_container_width=True)
-                except Exception as e:
-                    st.error(f"Image export error: {e}")
+                if st.button("🖼️ Prepare PNG Snapshot", use_container_width=True, key="prep_png"):
+                    st.session_state["ready_png"] = True
+                if st.session_state.get("ready_png"):
+                    img_bytes = generate_summary_image(filtered_df, from_date, to_date, st.session_state.user_name)
+                    st.download_button("⬇️ Download PNG Snapshot", data=img_bytes, file_name=f"DRISHTI_Snapshot_{pd.Timestamp.now().strftime('%d%b%Y_%H%M')}.png", mime="image/png", use_container_width=True)
 
-        # Advanced Reports
-        st.markdown("---")
-        st.markdown('<p class="section-header">📑 Advanced Reports</p>', unsafe_allow_html=True)
-        col_r1, col_r2, col_r3 = st.columns(3)
-        with col_r1:
-            st.markdown("**Department-wise Health Reports**")
-            depts_available = sorted(filtered_df['DEPARTMENT'].dropna().unique().tolist()) if 'DEPARTMENT' in filtered_df.columns else []
-            selected_depts_pdf = st.multiselect("Select Departments", depts_available, default=depts_available[:4] if len(depts_available) >= 4 else depts_available, key="dept_pdf_sel")
-            if st.button("📄 Generate Selected Department PDFs", type="primary", use_container_width=True):
-                if not selected_depts_pdf:
-                    st.warning("Select at least one department.")
+            with col_btn4:
+                if st.button("📑 Prepare PPTX Deck", use_container_width=True, key="prep_pptx"):
+                    st.session_state["ready_pptx"] = True
+                if st.session_state.get("ready_pptx"):
+                    pptx_bytes = generate_executive_summary_pptx(filtered_df, from_date, to_date, st.session_state.user_name)
+                    st.download_button("⬇️ Download PPTX Deck", data=pptx_bytes, file_name=f"DRISHTI_Executive_Summary_{pd.Timestamp.now().strftime('%d%b%Y_%H%M')}.pptx", mime="application/vnd.openxmlformats-officedocument.presentationml.presentation", use_container_width=True)
+
+    # ====================== SIMPLIFIED REPEATED CASES TAB ======================
+    with tab_recurrence:
+        st.subheader("🔁 Repeated Cases — Easy Tracker")
+
+        st.markdown("""
+        <div class="simple-guide-box">
+            <b>How this page works (in simple terms):</b><br>
+            • We automatically group identical faults so you can immediately see <b>which problems keep happening again</b>.<br>
+            • <b>Step 1:</b> Check the summary numbers below &nbsp;→&nbsp; <b>Step 2:</b> Review the Top Repeated Faults table &nbsp;→&nbsp; <b>Step 3:</b> Select any fault from the dropdown to see every date &amp; time it occurred.
+        </div>
+        """, unsafe_allow_html=True)
+
+        if filtered_df.empty or 'DATE' not in filtered_df.columns:
+            st.warning("No dated records available under the current filters.")
+        else:
+            # Simple, plain-English controls
+            rc1, rc2, rc3, rc4 = st.columns([2.4, 1.3, 1.3, 1.2])
+            with rc1:
+                match_mode = st.selectbox(
+                    "Group Repeated Cases By",
+                    [
+                        "Same Station & Same Fault Message",
+                        "Same Fault Message (Any Station)",
+                        "Same Station & Same Error Category",
+                    ],
+                    key="rec_match_mode"
+                )
+            with rc2:
+                min_occ = st.selectbox(
+                    "Minimum Repeats",
+                    options=[2, 3, 5, 10],
+                    index=0,
+                    format_func=lambda x: f"{x} or more times",
+                    key="rec_min_occ"
+                )
+            with rc3:
+                rapid_window = st.selectbox(
+                    "Quick Repeat Window",
+                    options=[3, 7, 14, 30],
+                    index=2,
+                    format_func=lambda x: f"Within {x} days",
+                    key="rec_rapid_window"
+                )
+            with rc4:
+                st.write("")
+                include_blanks_in_rec = st.checkbox(
+                    "Include blank messages",
+                    value=False,
+                    key="rec_include_blanks"
+                )
+
+            rec_base, rec_summary, time_col, has_time_data = prepare_recurrence_data(
+                filtered_df, match_mode, min_occ, rapid_window, include_blanks_in_rec
+            )
+
+            if rec_base.empty:
+                st.warning("No valid dated records found.")
+            else:
+                total_filtered = len(rec_base)
+                total_rec_cases = int((rec_base['CASE_TYPE'] == "Repeated").sum())
+                total_oneoff_cases = int((rec_base['CASE_TYPE'] == "One-Time").sum())
+                unique_rec_groups = len(rec_summary) if not rec_summary.empty else 0
+                quick_repeat_cases = int(rec_base[rec_base['IS_RECURRING']]['IS_RAPID_REPEAT'].sum())
+
+                # 4 Clear, Plain-English Metrics
+                k1, k2, k3, k4 = st.columns(4)
+                k1.metric("Total Cases Checked", f"{total_filtered:,}")
+                k2.metric("🔁 Repeated Cases", f"{total_rec_cases:,}", delta=f"{(total_rec_cases/total_filtered*100):.0f}% of total" if total_filtered else "0%")
+                k3.metric("Unique Repeated Faults", f"{unique_rec_groups:,}")
+                k4.metric(f"⚡ Quick Repeats (≤{rapid_window}d)", f"{quick_repeat_cases:,}")
+
+                # Plain-English Takeaway Sentence
+                if not rec_summary.empty:
+                    top_row = rec_summary.iloc[0]
+                    st.info(
+                        f"📌 **Top Repeated Issue:** **{top_row['EVENT_KEY']}** happened **{int(top_row['Times_Repeated'])} times** "
+                        f"between **{top_row['First_Reported']}** and **{top_row['Latest_Reported']}** "
+                        f"(average gap: **{top_row['Avg_Gap_Days']} days**)."
+                    )
+
+                st.markdown("---")
+
+                if rec_summary.empty:
+                    st.success(f"Good news! No faults repeated {min_occ} or more times under the current filters.")
                 else:
-                    for dept in selected_depts_pdf:
-                        dept_df = filtered_df[filtered_df['DEPARTMENT'] == dept]
-                        if dept_df.empty:
-                            continue
-                        try:
-                            pdf_buf = generate_one_page_report(dept_df, from_date, to_date, st.session_state.user_name)
-                            safe_name = str(dept).replace(" ", "_").replace("/", "-")[:25]
-                            st.download_button(label=f"⬇️ {dept} Report", data=pdf_buf,
-                                               file_name=f"DRISHTI_{safe_name}_{pd.Timestamp.now().strftime('%d%b%Y')}.pdf",
-                                               mime="application/pdf", key=f"pdf_{safe_name}")
-                        except Exception as e:
-                            st.error(f"Failed for {dept}: {e}")
-        with col_r2:
-            st.markdown("**Executive Summary (PPTX)**")
-            try:
-                pptx_buf = generate_executive_summary_pptx(filtered_df, from_date, to_date, st.session_state.user_name)
-                st.download_button(label="📊 Download Executive Summary (PPTX)", data=pptx_buf,
-                                   file_name=f"DRISHTI_Executive_Summary_{pd.Timestamp.now().strftime('%d%b%Y_%H%M')}.pptx",
-                                   mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                                   type="primary", use_container_width=True)
-            except Exception as e:
-                st.error(f"PPTX generation error: {e}")
-        with col_r3:
-            st.markdown("**Quick Tips**")
-            st.info("• Risk Score helps prioritise inspections\n• What-If shows impact of focused action\n• Seasonality guides preventive planning")
+                    # Step 2: Clean Summary Table
+                    st.markdown('<p class="section-header">1️⃣ Top Repeated Faults (Sorted by Most Frequent)</p>', unsafe_allow_html=True)
+                    display_cols = [c for c in rec_summary.columns if c != 'EVENT_KEY']
+                    st.dataframe(
+                        rec_summary[display_cols].style.format({
+                            'Times_Repeated': '{:,}',
+                            'Avg_Gap_Days': '{:.1f}',
+                            'Shortest_Gap_Hrs': '{:.1f}',
+                            'Quick_Repeats': '{:,}',
+                        }).background_gradient(subset=['Times_Repeated'], cmap='OrRd'),
+                        use_container_width=True,
+                        hide_index=True,
+                        height=360
+                    )
 
+                    # Step 3: Simple Drill-Down Inspector
+                    st.markdown('<p class="section-header">2️⃣ Inspect a Specific Repeated Fault (Date & Time History)</p>', unsafe_allow_html=True)
+                    selected_event_key = st.selectbox(
+                        "Choose a repeated fault from the list above to see every occurrence:",
+                        options=rec_summary['EVENT_KEY'].tolist(),
+                        key="rec_drilldown_select"
+                    )
+                    drill_df = rec_base[rec_base['EVENT_KEY'] == selected_event_key].sort_values('EVENT_DATETIME').copy()
+
+                    dcol1, dcol2 = st.columns([1.2, 1.8])
+                    with dcol1:
+                        fig_tl = go.Figure()
+                        fig_tl.add_trace(go.Scatter(
+                            x=drill_df['EVENT_DATETIME'],
+                            y=np.arange(1, len(drill_df) + 1),
+                            mode='lines+markers+text',
+                            text=[
+                                f"+{h:.0f}h" if (pd.notna(h) and h < 24) else (f"+{h/24:.0f}d" if pd.notna(h) else "1st")
+                                for h in drill_df['HOURS_SINCE_PREV']
+                            ],
+                            textposition='top center',
+                            marker=dict(size=12, color=['#C62828' if r else '#134074' for r in drill_df['IS_RAPID_REPEAT']]),
+                            line=dict(color='#627D98', width=2.5),
+                            hovertemplate="<b>Date/Time:</b> %{x|%d %b %Y %H:%M}<br><b>Occurrence #:</b> %{y}<extra></extra>"
+                        ))
+                        fig_tl.update_layout(
+                            title="When Did It Happen? (Red = Quick Repeat)",
+                            xaxis_title="Date",
+                            yaxis_title="Occurrence #",
+                            height=360,
+                            paper_bgcolor='#FFFFFF',
+                            plot_bgcolor='#FFFFFF',
+                            font=dict(color='#102A43', size=13)
+                        )
+                        st.plotly_chart(fig_tl, use_container_width=True)
+
+                    with dcol2:
+                        drill_show = drill_df.copy()
+                        drill_show['Occurrence #'] = np.arange(1, len(drill_show) + 1)
+                        drill_show['Date'] = drill_show['EVENT_DATETIME'].dt.strftime('%d %b %Y')
+                        drill_show['Time'] = drill_show['TIME_STR']
+                        drill_show['Gap Since Previous'] = drill_show['HOURS_SINCE_PREV'].apply(
+                            lambda h: "First Occurrence" if pd.isna(h) else (f"{h:.1f} hrs" if h < 24 else f"{h/24:.1f} days")
+                        )
+                        pref = ['Occurrence #', 'Date', 'Time', 'Gap Since Previous', 'STATION', 'DEPARTMENT', 'DL FAULT MESSAGE', 'REMARKS GIVEN BY S&T']
+                        dcols = [c for c in pref if c in drill_show.columns]
+                        st.dataframe(drill_show[dcols], use_container_width=True, hide_index=True, height=360)
+
+                # Step 4: Clean Monthly Trend & Complete Case Log
+                st.markdown("---")
+                st.markdown('<p class="section-header">3️⃣ Monthly Trend & All Records</p>', unsafe_allow_html=True)
+
+                sub_trend, sub_all_log = st.tabs(["📆 Monthly Repeated vs One-Time Trend", "📜 All Records (Repeated + One-Time)"])
+
+                with sub_trend:
+                    rec_base['MONTH_DT'] = rec_base['EVENT_DATETIME'].dt.to_period('M').dt.start_time
+                    rec_base['MONTH_LBL'] = rec_base['EVENT_DATETIME'].dt.strftime('%b %Y')
+                    monthly_trend = (
+                        rec_base.groupby(['MONTH_DT', 'MONTH_LBL', 'CASE_TYPE'])
+                        .size()
+                        .unstack(fill_value=0)
+                        .reset_index()
+                        .sort_values('MONTH_DT')
+                    )
+                    for col_name in ["Repeated", "One-Time"]:
+                        if col_name not in monthly_trend.columns:
+                            monthly_trend[col_name] = 0
+
+                    fig_per = go.Figure()
+                    fig_per.add_trace(go.Bar(x=monthly_trend['MONTH_LBL'], y=monthly_trend['Repeated'], name='Repeated Cases', marker_color='#D97706'))
+                    fig_per.add_trace(go.Bar(x=monthly_trend['MONTH_LBL'], y=monthly_trend['One-Time'], name='One-Time Cases', marker_color='#2B6CB0'))
+                    fig_per.update_layout(
+                        barmode='stack',
+                        title="Repeated vs One-Time Cases Each Month",
+                        xaxis_title="Month",
+                        yaxis_title="Number of Cases",
+                        height=380,
+                        paper_bgcolor='#FFFFFF',
+                        plot_bgcolor='#FFFFFF',
+                        font=dict(color='#102A43', size=14)
+                    )
+                    st.plotly_chart(fig_per, use_container_width=True)
+
+                with sub_all_log:
+                    filter_choice = st.radio("Filter Records:", ["All Records", "Repeated Only", "One-Time Only"], horizontal=True, key="simple_log_filter")
+                    log_disp = rec_base.sort_values('EVENT_DATETIME', ascending=False).copy()
+                    if filter_choice == "Repeated Only":
+                        log_disp = log_disp[log_disp['CASE_TYPE'] == "Repeated"]
+                    elif filter_choice == "One-Time Only":
+                        log_disp = log_disp[log_disp['CASE_TYPE'] == "One-Time"]
+
+                    log_disp['Date'] = log_disp['EVENT_DATETIME'].dt.strftime('%d %b %Y')
+                    log_disp['Time'] = log_disp['TIME_STR']
+                    log_disp = log_disp.rename(columns={'CASE_TYPE': 'Status', 'OCCURRENCES': 'Total Repeats'})
+                    pref_log = ['Status', 'Total Repeats', 'Date', 'Time', 'STATION', 'DEPARTMENT', 'ERROR MAIN CATEGORY', 'DL FAULT MESSAGE', 'REMARKS GIVEN BY S&T']
+                    st.dataframe(log_disp[[c for c in pref_log if c in log_disp.columns]], use_container_width=True, hide_index=True, height=380)
+
+                # Excel Download Button
+                st.markdown("")
+                rec_out = BytesIO()
+                with pd.ExcelWriter(rec_out, engine='xlsxwriter') as writer:
+                    if not rec_summary.empty:
+                        write_styled_sheet(writer, rec_summary[[c for c in rec_summary.columns if c != 'EVENT_KEY']], 'Repeated_Faults_Summary')
+                    exp_all = rec_base[['CASE_TYPE', 'OCCURRENCES', 'STATION', 'DEPARTMENT', 'ERROR MAIN CATEGORY', 'DL FAULT MESSAGE', 'REMARKS GIVEN BY S&T']].copy()
+                    exp_all.insert(2, 'DATE', rec_base['EVENT_DATETIME'].dt.date)
+                    exp_all.insert(3, 'TIME', rec_base['TIME_STR'])
+                    write_styled_sheet(writer, exp_all, 'All_Cases_Log')
+                st.download_button(
+                    label="⬇️ Download Repeated Cases Report (Excel)",
+                    data=rec_out.getvalue(),
+                    file_name=f"DRISHTI_Repeated_Cases_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    type="primary",
+                    key="rec_excel_dl"
+                )
 
     # ====================== FORECAST TAB ======================
     with tab_forecast:
@@ -2351,15 +2207,18 @@ else:
             upper = [y + m for y, m in zip(anchor_y, margins)]
             lower = [max(0.0, y - m) for y, m in zip(anchor_y, margins)]
             fig_fc = go.Figure()
-            fig_fc.add_trace(go.Scatter(x=list(anchor_x) + list(anchor_x)[::-1], y=upper + lower[::-1], fill='toself', fillcolor='rgba(2, 136, 209, 0.18)', line=dict(color='rgba(0,0,0,0)'), hoverinfo='skip', name='95% confidence'))
-            fig_fc.add_trace(go.Scatter(x=hist.index, y=hist.values, mode='lines+markers', name='Actual', line=dict(color='#0277bd', width=3), marker=dict(size=8)))
-            fig_fc.add_trace(go.Scatter(x=anchor_x, y=anchor_y, mode='lines+markers+text', name='Forecast', line=dict(color='#0288d1', width=3, dash='dash'), marker=dict(size=10), text=[""] + [f"{int(v):,}" for v in fc.values], textposition='top center'))
-            fig_fc.update_layout(height=470, hovermode='x unified', xaxis_title="Month", yaxis_title="Monthly Cases", legend=dict(orientation='h', y=1.12), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+            fig_fc.add_trace(go.Scatter(x=list(anchor_x) + list(anchor_x)[::-1], y=upper + lower[::-1], fill='toself', fillcolor='rgba(19, 64, 116, 0.14)', line=dict(color='rgba(0,0,0,0)'), hoverinfo='skip', name='95% confidence'))
+            fig_fc.add_trace(go.Scatter(x=hist.index, y=hist.values, mode='lines+markers', name='Actual', line=dict(color='#134074', width=3), marker=dict(size=8)))
+            fig_fc.add_trace(go.Scatter(x=anchor_x, y=anchor_y, mode='lines+markers+text', name='Forecast', line=dict(color='#D97706', width=3, dash='dash'), marker=dict(size=10), text=[""] + [f"{int(v):,}" for v in fc.values], textposition='top center'))
+            fig_fc.update_layout(height=460, hovermode='x unified', xaxis_title="Month", yaxis_title="Monthly Cases", legend=dict(orientation='h', y=1.12), paper_bgcolor='#FFFFFF', plot_bgcolor='#FFFFFF', font=dict(color='#102A43', size=14))
             st.plotly_chart(fig_fc, use_container_width=True)
 
-            fc_table = pd.DataFrame({"Month": [d.strftime('%B %Y') for d in fc.index], "Predicted Cases": [int(v) for v in fc.values],
-                                     "Lower estimate": [int(max(0, v - 1.96 * resid * np.sqrt(i + 1))) for i, v in enumerate(fc.values)],
-                                     "Upper estimate": [int(v + 1.96 * resid * np.sqrt(i + 1)) for i, v in enumerate(fc.values)]})
+            fc_table = pd.DataFrame({
+                "Month": [d.strftime('%B %Y') for d in fc.index],
+                "Predicted Cases": [int(v) for v in fc.values],
+                "Lower estimate": [int(max(0, v - 1.96 * resid * np.sqrt(i + 1))) for i, v in enumerate(fc.values)],
+                "Upper estimate": [int(v + 1.96 * resid * np.sqrt(i + 1)) for i, v in enumerate(fc.values)]
+            })
             st.markdown('<p class="section-header">Predicted values</p>', unsafe_allow_html=True)
             st.dataframe(fc_table.style.format({"Predicted Cases": "{:,}", "Lower estimate": "{:,}", "Upper estimate": "{:,}"}), use_container_width=True, hide_index=True)
 
@@ -2369,47 +2228,25 @@ else:
                 gcol = group_map[level]
                 st.markdown("---")
                 st.markdown(f'<p class="section-header">Forecast by {level} (top {int(top_n)})</p>', unsafe_allow_html=True)
-                with st.spinner("Fitting models..."):
-                    group_table = forecast_by_group(forecast_base_df, gcol, "count", horizon, int(top_n), full_index=global_month_index)
+                group_table = forecast_by_group(forecast_base_df, gcol, "count", horizon, int(top_n), full_index=global_month_index)
                 if group_table.empty:
                     st.info("Not enough history for group-wise forecast.")
                 else:
                     num_cols = [c for c in group_table.columns if c not in (gcol, "Model")]
-                    st.dataframe(group_table.style.format({c: "{:,}" for c in num_cols}).background_gradient(subset=["Forecast total"], cmap='YlOrRd'), use_container_width=True, hide_index=True)
-
-            st.markdown("---")
-            col_fb1, col_fb2, col_fb3 = st.columns([1, 3, 1])
-            with col_fb2:
-                fout = BytesIO()
-                monthly_history_df = hist.rename("Cases").reset_index().rename(columns={'index': 'Month', 'DATE': 'Month'})
-                with pd.ExcelWriter(fout, engine='xlsxwriter') as writer:
-                    write_styled_sheet(writer, fc_table, 'Division_Forecast')
-                    write_styled_sheet(writer, monthly_history_df, 'Monthly_History')
-                    if not group_table.empty:
-                        write_styled_sheet(writer, group_table, 'Group_Forecast')
-                fout.seek(0)
-                st.download_button(label="⬇️ Download Forecast Report", data=fout.getvalue(),
-                                   file_name=f"DRISHTI_Forecast_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx",
-                                   mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                   type="primary", use_container_width=True)
+                    st.dataframe(group_table.style.format({c: "{:,}" for c in num_cols}).background_gradient(subset=["Forecast total"], cmap='OrRd'), use_container_width=True, hide_index=True)
 
         # Risk Score
         st.markdown("---")
         st.markdown('<p class="section-header">🎯 Station Risk Score (Composite)</p>', unsafe_allow_html=True)
-        st.caption("Volume (40%) + Rising Trend (30%) + Error Severity (30%). Score 0–100.")
         lookback = st.slider("Look-back window (days)", 30, 180, 90, 15, key="risk_lookback")
         risk_df = calculate_station_risk_scores(forecast_base_df, lookback_days=lookback)
         if risk_df.empty:
             st.info("Not enough data to calculate risk scores.")
         else:
             def color_band(val):
-                return {"Low": "background-color:#d4edda", "Medium": "background-color:#fff3cd", "High": "background-color:#f8d7da", "Critical": "background-color:#f5c6cb; font-weight:bold"}.get(val, "")
+                return {"Low": "background-color:#D4EDDA", "Medium": "background-color:#FFF3CD", "High": "background-color:#F8D7DA", "Critical": "background-color:#F5C6CB; font-weight:bold"}.get(val, "")
             styled = risk_df.style.format({"cases_recent": "{:,}", "trend_slope": "{:+.2f}", "avg_severity": "{:.2f}", "Risk Score": "{:.1f}"}).map(color_band, subset=["Risk Band"]).background_gradient(subset=["Risk Score"], cmap="RdYlGn_r")
             st.dataframe(styled, use_container_width=True, hide_index=True)
-            top_risk = risk_df.head(15)
-            fig_risk = px.bar(top_risk, x="Risk Score", y="STATION", orientation="h", color="Risk Score", color_continuous_scale="RdYlGn_r", text="Risk Score", title="Top 15 Stations by Risk Score")
-            fig_risk.update_layout(height=480, yaxis={'categoryorder': 'total ascending'}, paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
-            st.plotly_chart(fig_risk, use_container_width=True)
 
         # What-If
         st.markdown("---")
@@ -2429,7 +2266,7 @@ else:
                 stn_share = (last_month_data.groupby('STATION').size() / len(last_month_data)).sort_values(ascending=False).head(n_top)
                 top_df = stn_share.reset_index()
                 top_df.columns = ['STATION', 'share']
-                fc_orig, fc_scen, method = what_if_scenario(hist, top_df, red_pct, horizon)
+                fc_orig, fc_scen, _ = what_if_scenario(hist, top_df, red_pct, horizon)
                 if fc_orig is not None:
                     delta = int(fc_orig.sum() - fc_scen.sum())
                     pct_drop = (delta / fc_orig.sum() * 100) if fc_orig.sum() else 0
@@ -2437,29 +2274,17 @@ else:
                     c1.metric("Original Forecast", f"{int(fc_orig.sum()):,}")
                     c2.metric("After Reduction", f"{int(fc_scen.sum()):,}", delta=f"-{delta:,}")
                     c3.metric("Overall Volume Drop", f"{pct_drop:.1f}%")
-                    fig_wi = go.Figure()
-                    fig_wi.add_trace(go.Scatter(x=hist.index, y=hist.values, name="Actual", line=dict(color="#0277bd", width=3)))
-                    fig_wi.add_trace(go.Scatter(x=fc_orig.index, y=fc_orig.values, name="Original Forecast", line=dict(color="#0288d1", dash="dash", width=2)))
-                    fig_wi.add_trace(go.Scatter(x=fc_scen.index, y=fc_scen.values, name="Scenario Forecast", line=dict(color="#1E8449", width=3)))
-                    fig_wi.update_layout(height=420, hovermode="x unified", title=f"If Top {n_top} stations reduce cases by {red_pct}%", paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
-                    st.plotly_chart(fig_wi, use_container_width=True)
-                    st.info(f"Top stations used: {', '.join(top_df['STATION'].tolist())} (combined share: {top_df['share'].sum()*100:.1f}%)")
 
         # Seasonality
         st.markdown("---")
         st.markdown('<p class="section-header">📅 Seasonality Calendar</p>', unsafe_allow_html=True)
-        col_s1, col_s2 = st.columns([2, 2])
-        with col_s1:
-            season_group = st.selectbox("Group by", ["Year", "Department", "Error Main Category"], key="season_group")
+        season_group = st.selectbox("Group by", ["Year", "Department", "Error Main Category"], key="season_group")
         group_col = None if season_group == "Year" else season_group
         season_pivot = build_seasonality_data(forecast_base_df, group_col=group_col)
-        if season_pivot.empty:
-            st.info("Not enough data for seasonality view.")
-        else:
+        if not season_pivot.empty:
             fig_season = px.imshow(season_pivot, labels=dict(x=season_group, y="Month", color="Cases"), color_continuous_scale="YlOrRd", aspect="auto", title=f"Cases by Month × {season_group}")
-            fig_season.update_layout(height=420, paper_bgcolor='rgba(0,0,0,0)')
+            fig_season.update_layout(height=420, paper_bgcolor='#FFFFFF', font=dict(color='#102A43', size=13))
             st.plotly_chart(fig_season, use_container_width=True)
-            st.caption("Darker cells = higher historical case volume.")
 
     # ====================== MAP TAB ======================
     with tab_map:
@@ -2471,7 +2296,7 @@ else:
                     st.session_state.map_selected_station = None
                     st.rerun()
             st.success(f"📍 Currently viewing: **{st.session_state.map_selected_station}**")
-        st.markdown("<br>", unsafe_allow_html=True)
+
         col_m1, col_m2 = st.columns([3, 2])
         with col_m1:
             if filtered_df.empty or 'STATION' not in filtered_df.columns:
@@ -2490,686 +2315,47 @@ else:
                         map_data.append({'STATION': row['STATION'], 'Cases': row['Cases'], 'lat': best_match['lat'], 'lon': best_match['lon']})
                 map_df = pd.DataFrame(map_data)
                 if not map_df.empty:
-                    with st.spinner("Rendering map..."):
-                        m = folium.Map(location=[17.85, 75.80], zoom_start=7.2, tiles=None, control_scale=True)
-                        carto_key = st.secrets["carto"]["api_key"]
-                        folium.TileLayer(tiles=f"https://{{s}}.basemaps.cartocdn.com/light_all/{{z}}/{{x}}/{{y}}.png?key={carto_key}", name="🗺️ Light Base", attr='© OpenStreetMap © CARTO', control=True, subdomains="abcd", max_zoom=20).add_to(m)
-                        folium.TileLayer("OpenStreetMap", name="🌍 OpenStreetMap", control=True).add_to(m)
-                        folium.TileLayer(tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", attr="Esri", name="🌐 Satellite", control=True).add_to(m)
-                        folium.LayerControl(position="topright", collapsed=False).add_to(m)
-                        Fullscreen().add_to(m)
-                        for _, row in map_df.iterrows():
-                            cases = int(row['Cases'])
-                            color = "green" if cases < 50 else "orange" if cases <= 150 else "darkred"
-                            radius = 8 + min(cases / 10, 25)
-                            folium.CircleMarker(location=[row['lat'], row['lon']], radius=radius, popup=f"<h4>{row['STATION']}</h4><b>Total Cases:</b> {cases:,}", tooltip=f"{row['STATION']} ({cases:,})", color=color, fill=True, fill_color=color, fill_opacity=0.85, weight=2).add_to(m)
-                        map_key = f"folium_map_{len(filtered_df)}"
-                        map_return = st_folium(m, width=950, height=680, key=map_key, returned_objects=["last_object_clicked"])
-                        if map_return and map_return.get("last_object_clicked"):
-                            lat = map_return["last_object_clicked"]["lat"]
-                            lon = map_return["last_object_clicked"]["lng"]
-                            map_df['dist'] = ((map_df['lat'] - lat)**2 + (map_df['lon'] - lon)**2)**0.5
-                            selected_station = map_df.loc[map_df['dist'].idxmin(), 'STATION']
-                            if st.session_state.map_selected_station != selected_station:
-                                st.session_state.map_selected_station = selected_station
-                                st.rerun()
+                    m = folium.Map(location=[17.85, 75.80], zoom_start=7.2, tiles=None, control_scale=True)
+                    carto_key = st.secrets["carto"]["api_key"]
+                    folium.TileLayer(tiles=f"https://{{s}}.basemaps.cartocdn.com/light_all/{{z}}/{{x}}/{{y}}.png?key={carto_key}", name="🗺️ Light Base", attr='© OpenStreetMap © CARTO', control=True, subdomains="abcd", max_zoom=20).add_to(m)
+                    folium.TileLayer("OpenStreetMap", name="🌍 OpenStreetMap", control=True).add_to(m)
+                    folium.TileLayer(tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", attr="Esri", name="🌐 Satellite", control=True).add_to(m)
+                    folium.LayerControl(position="topright", collapsed=False).add_to(m)
+                    Fullscreen().add_to(m)
+                    for _, row in map_df.iterrows():
+                        cases = int(row['Cases'])
+                        color = "green" if cases < 50 else "orange" if cases <= 150 else "darkred"
+                        radius = 8 + min(cases / 10, 25)
+                        folium.CircleMarker(location=[row['lat'], row['lon']], radius=radius, popup=f"<h4>{row['STATION']}</h4><b>Total Cases:</b> {cases:,}", tooltip=f"{row['STATION']} ({cases:,})", color=color, fill=True, fill_color=color, fill_opacity=0.85, weight=2).add_to(m)
+                    map_return = st_folium(m, width=950, height=640, key=f"folium_map_{len(filtered_df)}", returned_objects=["last_object_clicked"])
+                    if map_return and map_return.get("last_object_clicked"):
+                        lat = map_return["last_object_clicked"]["lat"]
+                        lon = map_return["last_object_clicked"]["lng"]
+                        map_df['dist'] = ((map_df['lat'] - lat)**2 + (map_df['lon'] - lon)**2)**0.5
+                        selected_station = map_df.loc[map_df['dist'].idxmin(), 'STATION']
+                        if st.session_state.map_selected_station != selected_station:
+                            st.session_state.map_selected_station = selected_station
+                            st.rerun()
         with col_m2:
             st.subheader("Station Summary")
             if not filtered_df.empty and 'STATION' in filtered_df.columns:
                 summary = filtered_df.groupby('STATION').size().reset_index(name='Cases').sort_values('Cases', ascending=False)
-                st.dataframe(summary.style.format({"Cases": "{:,}"}).background_gradient(subset=['Cases'], cmap='YlOrRd'), use_container_width=True, hide_index=True)
+                st.dataframe(summary.style.format({"Cases": "{:,}"}).background_gradient(subset=['Cases'], cmap='Blues'), use_container_width=True, hide_index=True)
             st.markdown("---")
             st.subheader("Jurisdiction Summary")
             if not jur_sum.empty:
                 st.dataframe(jur_sum.style.format({"Cases": "{:,}"}), use_container_width=True, hide_index=True)
-
-        st.markdown("---")
-        st.subheader("Detailed Records")
-        if filtered_df.empty:
-            st.warning("No records found.")
-        else:
-            display_df = filtered_df.copy()
-            if 'DATE' in display_df.columns:
-                display_df['DATE'] = display_df['DATE'].dt.date
-            preferred_order = ['DATE', 'STATION', 'DEPARTMENT', 'JURISDICTION', 'ERROR MAIN CATEGORY', 'DL FAULT MESSAGE', 'REMARKS GIVEN BY S&T']
-            cols = [c for c in preferred_order if c in display_df.columns] + [c for c in display_df.columns if c not in preferred_order]
-            st.dataframe(display_df[cols], use_container_width=True, hide_index=True)
-            st.markdown("---")
-            col_btn1, col_btn2, col_btn3 = st.columns([1, 3, 1])
-            with col_btn2:
-                output = BytesIO()
-                with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
-                    write_styled_sheet(writer, display_df[cols], 'Filtered_Records')
-                    if not jur_sum.empty:
-                        write_styled_sheet(writer, jur_sum, 'Jurisdiction_Summary')
-                output.seek(0)
-                st.download_button(label="⬇️ Download Map Filtered Report", data=output.getvalue(),
-                                   file_name=f"DRISHTI_Map_Report_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx",
-                                   mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                   type="primary", use_container_width=True)
 
     # ====================== ASSISTANT TAB ======================
     with tab_assistant:
         render_assistant_tab(
             df_original, filtered_df, st.session_state.user_name,
             tools={
-                "pdf":  lambda d, f, t: generate_one_page_report(d, f, t, st.session_state.user_name),
-                "pptx": lambda d, f, t: generate_executive_summary_pptx(d, f, t, st.session_state.user_name),
-                "png":  lambda d, f, t: generate_summary_image(d, f, t, st.session_state.user_name),
+                "pdf":  lambda d, f, t: BytesIO(generate_one_page_report(d, f, t, st.session_state.user_name)),
+                "pptx": lambda d, f, t: BytesIO(generate_executive_summary_pptx(d, f, t, st.session_state.user_name)),
+                "png":  lambda d, f, t: BytesIO(generate_summary_image(d, f, t, st.session_state.user_name)),
                 "forecast_series": forecast_series,
             },
         )
 
     st.caption("🚄 DRISHTI | Safety Branch | Central Railway, Solapur Division")
-
-    # ====================== RECURRENCE & ANALYSIS TAB ======================
-    # ====================== RECURRENCE & ANALYSIS TAB ======================
-    # ====================== RECURRENCE & ANALYSIS TAB ======================
-    # ====================== RECURRENCE & ANALYSIS TAB ======================
-    with tab_recurrence:
-        st.subheader("🔁 Event Recurrence & Complete Case Log")
-        st.caption("Checks repeated occurrences from **DL FAULT MESSAGE** and **timedetails**, and shows **all** records (repeated, one-off, and blank/missing) so nothing is hidden.")
-
-        if filtered_df.empty:
-            st.warning("No records available under the current filters.")
-        elif 'DATE' not in filtered_df.columns:
-            st.warning("DATE column is missing from the dataset.")
-        else:
-            undated_count = int(filtered_df['DATE'].isna().sum())
-            rec_base = filtered_df.dropna(subset=['DATE']).copy()
-
-            if undated_count > 0:
-                st.warning(f"⚠️ **{undated_count:,}** record(s) in the current filter have an invalid/blank `DATE` and cannot be placed on a timeline.")
-
-            if rec_base.empty:
-                st.warning("No valid dated records found.")
-            else:
-                # ---------- 1. Resolve Occurrence Timestamp from `timedetails` + `DATE` ----------
-                time_col = None
-                for c in rec_base.columns:
-                    if c.strip().lower().replace(" ", "").replace("_", "") == "timedetails":
-                        time_col = c
-                        break
-                if time_col is None:
-                    for c in rec_base.columns:
-                        if any(k in c.upper() for k in ['TIMEDETAIL', 'TIME', 'OCCURRENCE TIME', 'FAULT TIME']):
-                            time_col = c
-                            break
-
-                def _parse_timedetails(df_in, tcol):
-                    if tcol is None:
-                        return df_in['DATE']
-                    raw_t = df_in[tcol].astype(str).str.strip()
-                    ext = raw_t.str.extract(r'(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp][Mm])?)')[0]
-                    t_candidate = ext.fillna(raw_t)
-                    parsed_time = pd.to_datetime(t_candidate, errors='coerce')
-                    valid_mask = parsed_time.notna()
-                    combined = df_in['DATE'].copy()
-                    if valid_mask.any():
-                        combined_str = (
-                            df_in.loc[valid_mask, 'DATE'].dt.strftime('%Y-%m-%d') + ' ' +
-                            parsed_time.loc[valid_mask].dt.strftime('%H:%M:%S')
-                        )
-                        combined.loc[valid_mask] = pd.to_datetime(combined_str, errors='coerce').fillna(df_in.loc[valid_mask, 'DATE'])
-                    return combined
-
-                rec_base['EVENT_DATETIME'] = _parse_timedetails(rec_base, time_col)
-                has_time_data = (
-                    (rec_base['EVENT_DATETIME'].dt.hour != 0) |
-                    (rec_base['EVENT_DATETIME'].dt.minute != 0) |
-                    (rec_base['EVENT_DATETIME'].dt.second != 0)
-                ).any()
-
-                rec_base['TIME_STR'] = np.where(
-                    (rec_base['EVENT_DATETIME'].dt.hour == 0) &
-                    (rec_base['EVENT_DATETIME'].dt.minute == 0) &
-                    (rec_base['EVENT_DATETIME'].dt.second == 0),
-                    rec_base[time_col].astype(str) if time_col else "—",
-                    rec_base['EVENT_DATETIME'].dt.strftime('%H:%M:%S')
-                )
-
-                # Clean DL FAULT MESSAGE (normalize spaces & case; label blanks explicitly)
-                if 'DL FAULT MESSAGE' in rec_base.columns:
-                    raw_dl = rec_base['DL FAULT MESSAGE'].fillna("").astype(str).str.strip().str.replace(r'\s+', ' ', regex=True)
-                    rec_base['IS_BLANK_MSG'] = raw_dl.isin(["", "nan", "NaN", "None", "NONE", "-", "NA", "N/A"])
-                    rec_base['DL_MSG_CLEAN'] = np.where(rec_base['IS_BLANK_MSG'], "(BLANK DL FAULT MESSAGE)", raw_dl.str.upper())
-                else:
-                    rec_base['IS_BLANK_MSG'] = True
-                    rec_base['DL_MSG_CLEAN'] = "(NO DL FAULT MESSAGE COLUMN)"
-
-                rec_base = rec_base.sort_values('EVENT_DATETIME')
-
-                # ---------- 2. Controls & Search ----------
-                rc1, rc2, rc3, rc4 = st.columns([2.2, 1.4, 1.2, 1.4])
-                with rc1:
-                    match_mode = st.selectbox(
-                        "Check Recurrence By",
-                        [
-                            "Station + DL Fault Message",
-                            "DL Fault Message (Division-wide)",
-                            "Station + Error Main Category",
-                            "Station + Error + DL Fault Message",
-                        ],
-                        key="rec_match_mode"
-                    )
-                with rc2:
-                    period_freq = st.selectbox(
-                        "Periodic Grouping",
-                        ["Daily", "Weekly", "Monthly", "Quarterly"],
-                        index=2,
-                        key="rec_period_freq"
-                    )
-                with rc3:
-                    min_occ = st.slider(
-                        "Min Occurrences",
-                        min_value=2, max_value=20, value=2, step=1,
-                        key="rec_min_occ"
-                    )
-                with rc4:
-                    rapid_window = st.slider(
-                        "Rapid Repeat Window (Days)",
-                        min_value=1, max_value=60, value=14, step=1,
-                        key="rec_rapid_window"
-                    )
-
-                ac1, ac2, ac3 = st.columns([2, 2, 1.2])
-                with ac1:
-                    case_search = st.text_input(
-                        "🔎 Search Any Asset / Number / Text",
-                        placeholder="Type any asset, code, station, or text...",
-                        key="rec_asset_search"
-                    )
-                with ac2:
-                    msg_counts = rec_base['DL_MSG_CLEAN'].value_counts()
-                    selected_msgs = st.multiselect(
-                        "Or Select Specific DL Fault Message(s)",
-                        options=msg_counts.index.tolist(),
-                        default=[],
-                        key="rec_msg_multi"
-                    )
-                with ac3:
-                    st.write("")
-                    include_blanks_in_rec = st.checkbox(
-                        "Group blank messages",
-                        value=False,
-                        help="If unchecked, blank DL Fault Messages are shown in the Complete Log as 'Blank Message' instead of being grouped together as a repeat.",
-                        key="rec_include_blanks"
-                    )
-
-                filter_active = bool(case_search.strip() or selected_msgs)
-                if case_search.strip():
-                    q = case_search.strip().lower()
-                    rec_base = rec_base[
-                        rec_base['DL_MSG_CLEAN'].str.lower().str.contains(q, na=False, regex=False) |
-                        rec_base.get('REMARKS GIVEN BY S&T', pd.Series("", index=rec_base.index)).astype(str).str.lower().str.contains(q, na=False, regex=False) |
-                        rec_base.get('STATION', pd.Series("", index=rec_base.index)).astype(str).str.lower().str.contains(q, na=False, regex=False) |
-                        rec_base.get('ERROR MAIN CATEGORY', pd.Series("", index=rec_base.index)).astype(str).str.lower().str.contains(q, na=False, regex=False)
-                    ]
-                if selected_msgs:
-                    rec_base = rec_base[rec_base['DL_MSG_CLEAN'].isin(selected_msgs)]
-
-                if rec_base.empty:
-                    st.warning("No records match your search/selection.")
-                else:
-                    # ---------- 3. Recurrence & Gap Computation Across ALL Rows ----------
-                    mode_col_map = {
-                        "Station + DL Fault Message": ["STATION", "DL_MSG_CLEAN"],
-                        "DL Fault Message (Division-wide)": ["DL_MSG_CLEAN"],
-                        "Station + Error Main Category": ["STATION", "ERROR MAIN CATEGORY"],
-                        "Station + Error + DL Fault Message": ["STATION", "ERROR MAIN CATEGORY", "DL_MSG_CLEAN"],
-                    }
-                    group_cols = [c for c in mode_col_map[match_mode] if c in rec_base.columns]
-
-                    for c in group_cols:
-                        rec_base[c] = rec_base[c].fillna("(BLANK)").astype(str).str.strip()
-                        rec_base.loc[rec_base[c] == "", c] = "(BLANK)"
-
-                    rec_base = rec_base.sort_values(group_cols + ['EVENT_DATETIME']).copy()
-                    rec_base['OCCURRENCES'] = rec_base.groupby(group_cols)['EVENT_DATETIME'].transform('count')
-                    rec_base['PREV_DT'] = rec_base.groupby(group_cols)['EVENT_DATETIME'].shift(1)
-                    gap_hours = (rec_base['EVENT_DATETIME'] - rec_base['PREV_DT']).dt.total_seconds() / 3600.0
-                    rec_base['HOURS_SINCE_PREV'] = gap_hours
-                    rec_base['DAYS_SINCE_PREV'] = gap_hours / 24.0
-                    rec_base['IS_RAPID_REPEAT'] = rec_base['DAYS_SINCE_PREV'].notna() & (rec_base['DAYS_SINCE_PREV'] <= rapid_window)
-                    rec_base['EVENT_KEY'] = rec_base[group_cols].agg(' | '.join, axis=1)
-
-                    # Classify EVERY row transparently (nothing left behind the curtains)
-                    if include_blanks_in_rec:
-                        is_blank_excluded = pd.Series(False, index=rec_base.index)
-                    else:
-                        is_blank_excluded = rec_base['IS_BLANK_MSG'] & ('DL_MSG_CLEAN' in group_cols)
-
-                    rec_base['IS_RECURRING'] = (~is_blank_excluded) & (rec_base['OCCURRENCES'] >= min_occ)
-                    rec_base['CASE_TYPE'] = np.where(
-                        is_blank_excluded,
-                        "⚠️ Blank Message",
-                        np.where(rec_base['IS_RECURRING'], "🔁 Repeated", "1️⃣ One-Off")
-                    )
-
-                    rec_events = rec_base[rec_base['IS_RECURRING']].copy()
-
-                    if period_freq == "Quarterly":
-                        rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.to_period('Q').dt.start_time
-                        rec_base['PERIOD_LABEL'] = rec_base['EVENT_DATETIME'].dt.to_period('Q').astype(str)
-                    elif period_freq == "Monthly":
-                        rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.to_period('M').dt.start_time
-                        rec_base['PERIOD_LABEL'] = rec_base['EVENT_DATETIME'].dt.strftime('%b %Y')
-                    elif period_freq == "Weekly":
-                        rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.to_period('W-MON').dt.start_time
-                        rec_base['PERIOD_LABEL'] = rec_base['PERIOD_DT'].dt.strftime('%d %b %Y')
-                    else:
-                        rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.normalize()
-                        rec_base['PERIOD_LABEL'] = rec_base['PERIOD_DT'].dt.strftime('%d %b %Y')
-
-                    # ---------- 4. Full Accounting KPIs (100% of filtered data) ----------
-                    total_filtered = len(rec_base)
-                    total_rec_cases = int((rec_base['CASE_TYPE'] == "🔁 Repeated").sum())
-                    total_oneoff_cases = int((rec_base['CASE_TYPE'] == "1️⃣ One-Off").sum())
-                    total_blank_cases = int((rec_base['CASE_TYPE'] == "⚠️ Blank Message").sum())
-                    unique_rec_groups = rec_events['EVENT_KEY'].nunique() if not rec_events.empty else 0
-                    rapid_count = int(rec_events['IS_RAPID_REPEAT'].sum()) if not rec_events.empty else 0
-                    avg_mtbf_days = rec_events['DAYS_SINCE_PREV'].mean() if not rec_events.empty else np.nan
-
-                    k1, k2, k3, k4, k5, k6 = st.columns(6)
-                    k1.metric("Total Cases", f"{total_filtered:,}")
-                    k2.metric("🔁 Repeated Cases", f"{total_rec_cases:,}", delta=f"{(total_rec_cases/total_filtered*100):.1f}%" if total_filtered else "0%")
-                    k3.metric("1️⃣ One-Off Cases", f"{total_oneoff_cases:,}")
-                    k4.metric("⚠️ Blank Messages", f"{total_blank_cases:,}")
-                    k5.metric(f"Rapid Repeats (≤{rapid_window}d)", f"{rapid_count:,}")
-                    k6.metric("Avg Gap (MTBF)", f"{avg_mtbf_days:.1f} d" if pd.notna(avg_mtbf_days) else "N/A")
-
-                    # ---------- 5. Complete Case Log (Repeated + One-Off + Blank) ----------
-                    st.markdown("---")
-                    st.markdown('<p class="section-header">📜 Complete Case Log (All Records — Repeated, One-Off & Blank)</p>', unsafe_allow_html=True)
-
-                    log_filter = st.radio(
-                        "Show in Complete Log",
-                        ["All Records", "🔁 Repeated Only", "1️⃣ One-Off Only", "⚠️ Blank Message Only"],
-                        index=0 if filter_active else 0,
-                        horizontal=True,
-                        key="rec_log_filter"
-                    )
-
-                    log_df = rec_base.copy()
-                    if log_filter == "🔁 Repeated Only":
-                        log_df = log_df[log_df['CASE_TYPE'] == "🔁 Repeated"]
-                    elif log_filter == "1️⃣ One-Off Only":
-                        log_df = log_df[log_df['CASE_TYPE'] == "1️⃣ One-Off"]
-                    elif log_filter == "⚠️ Blank Message Only":
-                        log_df = log_df[log_df['CASE_TYPE'] == "⚠️ Blank Message"]
-
-                    log_disp = log_df.sort_values('EVENT_DATETIME', ascending=False).copy()
-                    log_disp['DATE'] = log_disp['EVENT_DATETIME'].dt.date
-                    log_disp['TIME'] = log_disp['TIME_STR']
-                    log_disp['GAP_HRS'] = log_disp['HOURS_SINCE_PREV'].round(1)
-                    log_disp['GAP_DAYS'] = log_disp['DAYS_SINCE_PREV'].round(1)
-                    pref_log = [
-                        'CASE_TYPE', 'OCCURRENCES', 'DATE', 'TIME', 'STATION', 'DEPARTMENT',
-                        'JURISDICTION', 'ERROR MAIN CATEGORY', 'DL FAULT MESSAGE',
-                        'REMARKS GIVEN BY S&T', 'GAP_HRS', 'GAP_DAYS'
-                    ]
-                    if time_col and time_col not in pref_log:
-                        pref_log.insert(4, time_col)
-                    log_cols = [c for c in pref_log if c in log_disp.columns]
-                    st.caption(f"Showing **{len(log_disp):,}** record(s).")
-                    st.dataframe(log_disp[log_cols], use_container_width=True, hide_index=True, height=340)
-
-                    # ---------- 6. Repeated Cases Summary & Drill-Down ----------
-                    st.markdown("---")
-                    if rec_events.empty:
-                        st.info(f"No repeated case groups found with ≥ {min_occ} occurrences. All {total_filtered:,} cases are visible in the Complete Case Log above.")
-                    else:
-                        agg_dict = {
-                            'Occurrences': ('EVENT_DATETIME', 'count'),
-                            'First_Seen': ('EVENT_DATETIME', 'min'),
-                            'Last_Seen': ('EVENT_DATETIME', 'max'),
-                            'Avg_Gap_Days': ('DAYS_SINCE_PREV', 'mean'),
-                            'Min_Gap_Hrs': ('HOURS_SINCE_PREV', 'min'),
-                            'Max_Gap_Days': ('DAYS_SINCE_PREV', 'max'),
-                            'Rapid_Repeats': ('IS_RAPID_REPEAT', 'sum'),
-                        }
-                        if 'ERROR MAIN CATEGORY' in rec_events.columns and 'ERROR MAIN CATEGORY' not in group_cols:
-                            agg_dict['Error_Category'] = ('ERROR MAIN CATEGORY', lambda x: x.mode().iloc[0] if not x.mode().empty else "N/A")
-                        if 'DEPARTMENT' in rec_events.columns and 'DEPARTMENT' not in group_cols:
-                            agg_dict['Department'] = ('DEPARTMENT', lambda x: x.mode().iloc[0] if not x.mode().empty else "N/A")
-                        if 'JURISDICTION' in rec_events.columns and 'JURISDICTION' not in group_cols:
-                            agg_dict['Jurisdiction'] = ('JURISDICTION', lambda x: x.mode().iloc[0] if not x.mode().empty else "N/A")
-
-                        rec_summary = (
-                            rec_events.groupby(group_cols, as_index=False)
-                            .agg(**agg_dict)
-                            .sort_values(['Occurrences', 'Rapid_Repeats'], ascending=[False, False])
-                            .reset_index(drop=True)
-                        )
-                        rec_summary['EVENT_KEY'] = rec_summary[group_cols].agg(' | '.join, axis=1)
-                        rec_summary = rec_summary.rename(columns={'DL_MSG_CLEAN': 'DL FAULT MESSAGE'})
-
-                        def _severity_status(row):
-                            if row['Min_Gap_Hrs'] <= 24 or row['Rapid_Repeats'] >= 3:
-                                return "🔴 Critical (≤24h / 3+ Rapid)"
-                            if row['Min_Gap_Hrs'] <= rapid_window * 24:
-                                return "🟠 Rapid Repeater"
-                            return "🟡 Periodic Repeater"
-
-                        rec_summary['Status'] = rec_summary.apply(_severity_status, axis=1)
-                        rec_summary['Avg_Gap_Days'] = rec_summary['Avg_Gap_Days'].round(1)
-                        rec_summary['Min_Gap_Hrs'] = rec_summary['Min_Gap_Hrs'].round(1)
-                        rec_summary['Max_Gap_Days'] = rec_summary['Max_Gap_Days'].round(1)
-                        rec_summary['First_Seen'] = rec_summary['First_Seen'].dt.strftime('%d-%b-%Y %H:%M') if has_time_data else rec_summary['First_Seen'].dt.date
-                        rec_summary['Last_Seen'] = rec_summary['Last_Seen'].dt.strftime('%d-%b-%Y %H:%M') if has_time_data else rec_summary['Last_Seen'].dt.date
-
-                        st.markdown('<p class="section-header">📋 Repeated Cases Summary (with MTBF)</p>', unsafe_allow_html=True)
-                        display_cols = [c for c in rec_summary.columns if c != 'EVENT_KEY']
-                        st.dataframe(
-                            rec_summary[display_cols].style.format({
-                                'Occurrences': '{:,}',
-                                'Avg_Gap_Days': '{:.1f}',
-                                'Min_Gap_Hrs': '{:.1f}',
-                                'Max_Gap_Days': '{:.1f}',
-                                'Rapid_Repeats': '{:,}',
-                            }).background_gradient(subset=['Occurrences'], cmap='YlOrRd'),
-                            use_container_width=True,
-                            hide_index=True
-                        )
-
-                        st.markdown('<p class="section-header">🔍 Repeated Case Drill-Down (Timeline & Instances)</p>', unsafe_allow_html=True)
-                        selected_event_key = st.selectbox(
-                            "Select a repeated case to inspect every occurrence",
-                            options=rec_summary['EVENT_KEY'].tolist(),
-                            key="rec_drilldown_select"
-                        )
-                        drill_df = rec_events[rec_events['EVENT_KEY'] == selected_event_key].sort_values('EVENT_DATETIME').copy()
-
-                        dcol1, dcol2 = st.columns([1.4, 1.6])
-                        with dcol1:
-                            fig_tl = go.Figure()
-                            fig_tl.add_trace(go.Scatter(
-                                x=drill_df['EVENT_DATETIME'],
-                                y=np.arange(1, len(drill_df) + 1),
-                                mode='lines+markers+text',
-                                text=[
-                                    f"+{h:.1f}h" if (pd.notna(h) and h < 24) else (f"+{h/24:.1f}d" if pd.notna(h) else "1st")
-                                    for h in drill_df['HOURS_SINCE_PREV']
-                                ],
-                                textposition='top center',
-                                marker=dict(size=11, color=['#c62828' if r else '#0277bd' for r in drill_df['IS_RAPID_REPEAT']]),
-                                line=dict(color='#81d4fa', width=2),
-                                hovertemplate="<b>Timestamp:</b> %{x|%d %b %Y %H:%M}<br><b>Occurrence #:</b> %{y}<extra></extra>"
-                            ))
-                            fig_tl.update_layout(
-                                title="Occurrence Timeline (Red = Rapid Repeat)",
-                                xaxis_title="Date & Time",
-                                yaxis_title="Cumulative Count",
-                                height=360,
-                                paper_bgcolor='rgba(0,0,0,0)',
-                                plot_bgcolor='rgba(0,0,0,0)',
-                                font_color='#0d1b2a'
-                            )
-                            st.plotly_chart(fig_tl, use_container_width=True)
-
-                        with dcol2:
-                            drill_show = drill_df.copy()
-                            drill_show['DATE'] = drill_show['EVENT_DATETIME'].dt.date
-                            drill_show['TIME'] = drill_show['TIME_STR']
-                            drill_show['GAP_HRS'] = drill_show['HOURS_SINCE_PREV'].round(1)
-                            drill_show['GAP_DAYS'] = drill_show['DAYS_SINCE_PREV'].round(1)
-                            pref = [
-                                'DATE', 'TIME', 'STATION', 'DEPARTMENT', 'JURISDICTION',
-                                'ERROR MAIN CATEGORY', 'DL FAULT MESSAGE', 'REMARKS GIVEN BY S&T',
-                                'GAP_HRS', 'GAP_DAYS'
-                            ]
-                            if time_col and time_col not in pref:
-                                pref.insert(2, time_col)
-                            dcols = [c for c in pref if c in drill_show.columns]
-                            st.dataframe(drill_show[dcols], use_container_width=True, hide_index=True, height=360)
-
-                        # ---------- 7. Periodic Recurrence Trend & Heatmap ----------
-                        st.markdown("---")
-                        st.markdown(f'<p class="section-header">📆 Periodic Recurrence Analysis ({period_freq})</p>', unsafe_allow_html=True)
-
-                        periodic = (
-                            rec_base.groupby(['PERIOD_DT', 'PERIOD_LABEL', 'CASE_TYPE'])
-                            .size()
-                            .unstack(fill_value=0)
-                            .reset_index()
-                            .sort_values('PERIOD_DT')
-                        )
-                        for col_ct in ["🔁 Repeated", "1️⃣ One-Off", "⚠️ Blank Message"]:
-                            if col_ct not in periodic.columns:
-                                periodic[col_ct] = 0
-                        periodic = periodic.rename(columns={
-                            "🔁 Repeated": "Repeated Cases",
-                            "1️⃣ One-Off": "One-Off Cases",
-                            "⚠️ Blank Message": "Blank Messages"
-                        })
-                        periodic['Total Cases'] = periodic['Repeated Cases'] + periodic['One-Off Cases'] + periodic['Blank Messages']
-                        periodic['Recurrence Rate (%)'] = np.where(
-                            periodic['Total Cases'] > 0,
-                            (periodic['Repeated Cases'] / periodic['Total Cases'] * 100).round(1),
-                            0.0
-                        )
-
-                        pcol1, pcol2 = st.columns([1.6, 1.4])
-                        with pcol1:
-                            fig_per = go.Figure()
-                            fig_per.add_trace(go.Bar(x=periodic['PERIOD_LABEL'], y=periodic['Repeated Cases'], name='Repeated Cases', marker_color='#d84315'))
-                            fig_per.add_trace(go.Bar(x=periodic['PERIOD_LABEL'], y=periodic['One-Off Cases'], name='One-Off Cases', marker_color='#81d4fa'))
-                            if periodic['Blank Messages'].sum() > 0:
-                                fig_per.add_trace(go.Bar(x=periodic['PERIOD_LABEL'], y=periodic['Blank Messages'], name='Blank Messages', marker_color='#b0bec5'))
-                            fig_per.add_trace(go.Scatter(x=periodic['PERIOD_LABEL'], y=periodic['Recurrence Rate (%)'], name='Recurrence Rate (%)', yaxis='y2', mode='lines+markers', line=dict(color='#01579b', width=3)))
-                            fig_per.update_layout(
-                                barmode='stack',
-                                title=f"{period_freq} Repeated vs One-Off vs Blank Cases",
-                                yaxis=dict(title="Cases"),
-                                yaxis2=dict(title="Recurrence Rate (%)", overlaying='y', side='right', range=[0, 105]),
-                                legend=dict(orientation='h', y=1.14),
-                                height=420,
-                                paper_bgcolor='rgba(0,0,0,0)',
-                                plot_bgcolor='rgba(0,0,0,0)',
-                                font_color='#0d1b2a'
-                            )
-                            st.plotly_chart(fig_per, use_container_width=True)
-
-                        with pcol2:
-                            st.markdown("**Periodic Breakdown Table**")
-                            st.dataframe(
-                                periodic[['PERIOD_LABEL', 'Total Cases', 'Repeated Cases', 'One-Off Cases', 'Blank Messages', 'Recurrence Rate (%)']]
-                                .rename(columns={'PERIOD_LABEL': 'Period'})
-                                .style.format({'Total Cases': '{:,}', 'Repeated Cases': '{:,}', 'One-Off Cases': '{:,}', 'Blank Messages': '{:,}', 'Recurrence Rate (%)': '{:.1f}%'}),
-                                use_container_width=True,
-                                hide_index=True,
-                                height=380
-                            )
-
-                        top_keys = rec_summary['EVENT_KEY'].head(12).tolist()
-                        heat_src = rec_base[rec_base['EVENT_KEY'].isin(top_keys)].copy()
-                        if not heat_src.empty:
-                            heat_piv = (
-                                heat_src.groupby(['EVENT_KEY', 'PERIOD_DT', 'PERIOD_LABEL'])
-                                .size()
-                                .reset_index(name='Cases')
-                                .sort_values('PERIOD_DT')
-                            )
-                            ordered_labels = heat_piv[['PERIOD_DT', 'PERIOD_LABEL']].drop_duplicates().sort_values('PERIOD_DT')['PERIOD_LABEL'].tolist()
-                            heat_mat = (
-                                heat_piv.pivot_table(index='EVENT_KEY', columns='PERIOD_LABEL', values='Cases', fill_value=0)
-                                .reindex(index=top_keys, columns=ordered_labels, fill_value=0)
-                            )
-                            fig_hm = px.imshow(
-                                heat_mat, color_continuous_scale='YlOrRd', aspect='auto',
-                                labels=dict(x=period_freq, y="Repeated Case", color="Cases"),
-                                title=f"Top 12 Repeated Cases × {period_freq} Heatmap"
-                            )
-                            fig_hm.update_layout(height=420, paper_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
-                            st.plotly_chart(fig_hm, use_container_width=True)
-
-                    # ---------- 8. Additional Analytical Tools ----------
-                    st.markdown("---")
-                    st.markdown('<p class="section-header">🧰 Additional Analytical Tools</p>', unsafe_allow_html=True)
-
-                    atab_time, atab_pareto, atab_dow, atab_anomaly, atab_cross = st.tabs([
-                        "⏰ Time-of-Day & Shift", "📊 Pareto (80/20)", "📅 Day-of-Week", "🚨 Spike Detector", "🔀 Dept × Error"
-                    ])
-
-                    with atab_time:
-                        if not has_time_data:
-                            st.info("No parseable `HH:MM` time values were found in `timedetails` for the current selection.")
-                        else:
-                            t_df = rec_base[
-                                (rec_base['EVENT_DATETIME'].dt.hour != 0) |
-                                (rec_base['EVENT_DATETIME'].dt.minute != 0) |
-                                (rec_base['EVENT_DATETIME'].dt.second != 0)
-                            ].copy()
-                            t_df['HOUR'] = t_df['EVENT_DATETIME'].dt.hour
-
-                            def _assign_shift(hr):
-                                if 6 <= hr < 14:
-                                    return "Morning (06:00–14:00)"
-                                if 14 <= hr < 22:
-                                    return "Evening (14:00–22:00)"
-                                return "Night (22:00–06:00)"
-
-                            t_df['SHIFT'] = t_df['HOUR'].apply(_assign_shift)
-                            shift_counts = t_df['SHIFT'].value_counts().reindex(
-                                ["Morning (06:00–14:00)", "Evening (14:00–22:00)", "Night (22:00–06:00)"],
-                                fill_value=0
-                            )
-                            sc1, sc2, sc3 = st.columns(3)
-                            sc1.metric("🌅 Morning (06–14)", f"{int(shift_counts.iloc[0]):,}")
-                            sc2.metric("🌆 Evening (14–22)", f"{int(shift_counts.iloc[1]):,}")
-                            sc3.metric("🌙 Night (22–06)", f"{int(shift_counts.iloc[2]):,}")
-
-                            tc1, tc2 = st.columns(2)
-                            with tc1:
-                                hr_counts = t_df.groupby('HOUR').size().reindex(range(24), fill_value=0).reset_index(name='Cases')
-                                hr_counts['Hour'] = hr_counts['HOUR'].apply(lambda h: f"{h:02d}:00")
-                                fig_hr = px.bar(hr_counts, x='Hour', y='Cases', text='Cases', color='Cases', color_continuous_scale='YlOrRd', title="Occurrences by Hour of Day (24h)")
-                                fig_hr.update_layout(height=380, xaxis_tickangle=-45, coloraxis_showscale=False, paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
-                                st.plotly_chart(fig_hr, use_container_width=True)
-
-                            with tc2:
-                                dow_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-                                t_df['DOW'] = pd.Categorical(t_df['EVENT_DATETIME'].dt.day_name(), categories=dow_order, ordered=True)
-                                hr_dow = t_df.groupby(['DOW', 'HOUR'], observed=False).size().unstack(fill_value=0).reindex(columns=range(24), fill_value=0)
-                                hr_dow.columns = [f"{h:02d}:00" for h in hr_dow.columns]
-                                fig_hdow = px.imshow(hr_dow, color_continuous_scale='YlOrRd', aspect='auto', labels=dict(x="Hour", y="Day of Week", color="Cases"), title="Day of Week × Hour Heatmap")
-                                fig_hdow.update_layout(height=380, paper_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
-                                st.plotly_chart(fig_hdow, use_container_width=True)
-
-                    with atab_pareto:
-                        pareto_options = [c for c in ['DL_MSG_CLEAN', 'STATION', 'ERROR MAIN CATEGORY', 'JURISDICTION', 'DEPARTMENT'] if c in rec_base.columns]
-                        p_col = st.selectbox("Analyze Pareto (80/20) by", pareto_options, key="rec_pareto_col")
-                        pareto_df = rec_base[p_col].fillna("(BLANK)").astype(str).str.strip().value_counts().reset_index()
-                        pareto_df.columns = [p_col, 'Cases']
-                        if pareto_df.empty:
-                            st.info("No data available for Pareto analysis.")
-                        else:
-                            pareto_df['Share (%)'] = (pareto_df['Cases'] / pareto_df['Cases'].sum() * 100).round(1)
-                            pareto_df['Cumulative (%)'] = pareto_df['Share (%)'].cumsum().round(1)
-
-                            n_80 = max(1, min(len(pareto_df), int((pareto_df['Cumulative (%)'] < 80.0).sum()) + 1))
-                            pct_items_80 = (n_80 / len(pareto_df) * 100) if len(pareto_df) else 0
-                            st.info(f"📌 **80/20 Insight:** Top **{n_80}** of **{len(pareto_df)}** ({pct_items_80:.1f}%) `{p_col}` entries account for ~80% of all cases.")
-
-                            p_plot = pareto_df.head(20)
-                            fig_par = go.Figure()
-                            fig_par.add_trace(go.Bar(x=p_plot[p_col], y=p_plot['Cases'], name='Cases', marker_color='#0288d1'))
-                            fig_par.add_trace(go.Scatter(x=p_plot[p_col], y=p_plot['Cumulative (%)'], name='Cumulative %', yaxis='y2', mode='lines+markers', line=dict(color='#d84315', width=3)))
-                            fig_par.add_hline(y=80, line_dash="dot", line_color="#1e8449", yref="y2", annotation_text="80% Threshold")
-                            fig_par.update_layout(
-                                title=f"Pareto Chart — Top 20 by {p_col}",
-                                xaxis_tickangle=-40,
-                                yaxis=dict(title="Cases"),
-                                yaxis2=dict(title="Cumulative %", overlaying='y', side='right', range=[0, 105]),
-                                legend=dict(orientation='h', y=1.12),
-                                height=440,
-                                paper_bgcolor='rgba(0,0,0,0)',
-                                plot_bgcolor='rgba(0,0,0,0)',
-                                font_color='#0d1b2a'
-                            )
-                            st.plotly_chart(fig_par, use_container_width=True)
-                            st.dataframe(pareto_df, use_container_width=True, hide_index=True, height=300)
-
-                    with atab_dow:
-                        dow_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-                        dow_df = rec_base.copy()
-                        dow_df['DayOfWeek'] = pd.Categorical(dow_df['EVENT_DATETIME'].dt.day_name(), categories=dow_order, ordered=True)
-                        dow_split = st.selectbox("Break down Day-of-Week by", [c for c in ['DEPARTMENT', 'ERROR MAIN CATEGORY'] if c in dow_df.columns] or ['None'], key="rec_dow_split")
-                        if dow_split != 'None':
-                            top_cats = dow_df[dow_split].value_counts().head(6).index.tolist()
-                            dow_sub = dow_df[dow_df[dow_split].isin(top_cats)]
-                            dow_piv = dow_sub.groupby(['DayOfWeek', dow_split], observed=False).size().unstack(fill_value=0)
-                            fig_dow = px.imshow(dow_piv.T, color_continuous_scale='Blues', aspect='auto', title=f"Cases by Day of Week × {dow_split} (Top 6)")
-                        else:
-                            dow_cnt = dow_df.groupby('DayOfWeek', observed=False).size().reset_index(name='Cases')
-                            fig_dow = px.bar(dow_cnt, x='DayOfWeek', y='Cases', text='Cases', color='Cases', color_continuous_scale='Blues', title="Cases by Day of Week")
-                        fig_dow.update_layout(height=400, paper_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
-                        st.plotly_chart(fig_dow, use_container_width=True)
-
-                    with atab_anomaly:
-                        z_thresh = st.slider("Z-Score Spike Threshold", 1.5, 3.5, 2.0, 0.25, key="rec_z_thresh")
-                        anom_group = st.selectbox("Detect Spikes Across", [c for c in ['STATION', 'ERROR MAIN CATEGORY', 'DEPARTMENT', 'DL_MSG_CLEAN'] if c in rec_base.columns], key="rec_anom_grp")
-                        monthly_anom = (
-                            rec_base.assign(Month=rec_base['EVENT_DATETIME'].dt.to_period('M').astype(str))
-                            .groupby([anom_group, 'Month'])
-                            .size()
-                            .reset_index(name='Cases')
-                        )
-                        stats = monthly_anom.groupby(anom_group)['Cases'].agg(['mean', 'std', 'count']).reset_index()
-                        monthly_anom = monthly_anom.merge(stats, on=anom_group, how='left')
-                        monthly_anom['Z_Score'] = np.where(
-                            (monthly_anom['std'] > 0) & (monthly_anom['count'] >= 3),
-                            (monthly_anom['Cases'] - monthly_anom['mean']) / monthly_anom['std'],
-                            0.0
-                        ).round(2)
-                        spikes = monthly_anom[monthly_anom['Z_Score'] >= z_thresh].sort_values('Z_Score', ascending=False)
-                        if spikes.empty:
-                            st.success(f"No abnormal spikes detected above Z-score {z_thresh:.2f} (requires ≥3 months of history per group).")
-                        else:
-                            st.warning(f"Detected **{len(spikes)}** unusual monthly spike(s) with Z-score ≥ {z_thresh:.2f}:")
-                            spikes_disp = spikes[[anom_group, 'Month', 'Cases', 'mean', 'Z_Score']].rename(columns={'mean': 'Historical Avg'})
-                            spikes_disp['Historical Avg'] = spikes_disp['Historical Avg'].round(1)
-                            st.dataframe(spikes_disp, use_container_width=True, hide_index=True)
-
-                    with atab_cross:
-                        if 'DEPARTMENT' in rec_base.columns and 'ERROR MAIN CATEGORY' in rec_base.columns:
-                            top_e = rec_base['ERROR MAIN CATEGORY'].value_counts().head(10).index.tolist()
-                            cross_df = rec_base[rec_base['ERROR MAIN CATEGORY'].isin(top_e)]
-                            cross_piv = pd.crosstab(cross_df['ERROR MAIN CATEGORY'], cross_df['DEPARTMENT'], margins=True, margins_name='Total')
-                            st.dataframe(cross_piv, use_container_width=True)
-                        else:
-                            st.info("DEPARTMENT or ERROR MAIN CATEGORY column not available.")
-
-                    # ---------- 9. Excel Export (100% of Cases + Summaries) ----------
-                    st.markdown("---")
-                    col_re1, col_re2, col_re3 = st.columns([1, 3, 1])
-                    with col_re2:
-                        rec_out = BytesIO()
-                        with pd.ExcelWriter(rec_out, engine='xlsxwriter') as writer:
-                            exp_all = rec_base.copy()
-                            exp_all['DATE'] = exp_all['EVENT_DATETIME'].dt.date
-                            exp_all['TIME'] = exp_all['TIME_STR']
-                            exp_all['HOURS_SINCE_PREV'] = exp_all['HOURS_SINCE_PREV'].round(1)
-                            exp_all['DAYS_SINCE_PREV'] = exp_all['DAYS_SINCE_PREV'].round(1)
-                            write_styled_sheet(
-                                writer,
-                                exp_all.drop(columns=['EVENT_KEY', 'PREV_DT', 'EVENT_DATETIME', 'DL_MSG_CLEAN', 'IS_BLANK_MSG', 'IS_RECURRING', 'PERIOD_DT'], errors='ignore'),
-                                'All_Cases_Log'
-                            )
-                            if not rec_events.empty:
-                                write_styled_sheet(writer, rec_summary[[c for c in rec_summary.columns if c != 'EVENT_KEY']], 'Repeated_Cases_Summary')
-                                write_styled_sheet(
-                                    writer,
-                                    periodic[['PERIOD_LABEL', 'Total Cases', 'Repeated Cases', 'One-Off Cases', 'Blank Messages', 'Recurrence Rate (%)']].rename(columns={'PERIOD_LABEL': 'Period'}),
-                                    'Periodic_Analysis'
-                                )
-                        rec_out.seek(0)
-                        st.download_button(
-                            label="⬇️ Download Complete Recurrence & Log Report (Excel)",
-                            data=rec_out.getvalue(),
-                            file_name=f"DRISHTI_Recurrence_Analysis_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx",
-                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                            type="primary",
-                            use_container_width=True,
-                            key="rec_excel_dl"
-                        )
