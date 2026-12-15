@@ -1531,6 +1531,76 @@ def prepare_recurrence_data(df, match_mode, min_occ, rapid_window, include_blank
     rec_summary['Latest_Reported'] = rec_summary['Latest_Reported'].dt.strftime('%d %b %Y')
 
     return rec_base, rec_summary, time_col, has_time_data
+@st.cache_data(ttl=600, show_spinner=False)
+def build_station_animation_fig(df, top_n_anim, frame_duration, transition_duration):
+    """Builds and caches the animated monthly bar chart + HTML export."""
+    anim_df = df.dropna(subset=['DATE', 'STATION']).copy()
+    if anim_df.empty:
+        return None, None
+
+    monthly = anim_df.groupby(['STATION', pd.Grouper(key='DATE', freq='MS')]).size().reset_index(name='Value')
+    monthly['Month'] = monthly['DATE'].dt.strftime('%b %Y')
+    monthly = monthly.sort_values('DATE')
+
+    top_stations = (
+        monthly.groupby('STATION')['Value']
+        .sum()
+        .sort_values(ascending=False)
+        .head(top_n_anim)
+        .index
+        .tolist()
+    )
+    monthly = monthly[monthly['STATION'].isin(top_stations)]
+    monthly = monthly.sort_values(['DATE', 'Value'], ascending=[True, False])
+
+    if monthly.empty:
+        return None, None
+
+    fig_anim = px.bar(
+        monthly,
+        x='STATION',
+        y='Value',
+        color='Value',
+        animation_frame='Month',
+        animation_group='STATION',
+        range_y=[0, monthly['Value'].max() * 1.18],
+        color_continuous_scale='RdYlGn_r',
+        labels={'Value': 'Cases', 'STATION': 'Station'},
+        title="Monthly Cases by Station — Highest → Lowest (changes every month)",
+        text='Value'
+    )
+
+    fig_anim.update_traces(texttemplate='%{text:,}', textposition='outside', cliponaxis=False)
+    fig_anim.update_layout(
+        height=600,
+        xaxis_tickangle=-45,
+        coloraxis_showscale=False,
+        margin=dict(t=70, b=120),
+        title_x=0.5,
+        paper_bgcolor='#FFFFFF',
+        plot_bgcolor='#FFFFFF',
+        font=dict(color='#102A43', size=14),
+        xaxis={'categoryorder': 'total descending'}
+    )
+
+    try:
+        if (hasattr(fig_anim.layout, "updatemenus") and
+            fig_anim.layout.updatemenus and
+            len(fig_anim.layout.updatemenus) > 0 and
+            fig_anim.layout.updatemenus[0].buttons and
+            len(fig_anim.layout.updatemenus[0].buttons) > 0):
+            fig_anim.layout.updatemenus[0].buttons[0].args[1]['frame']['duration'] = frame_duration
+            fig_anim.layout.updatemenus[0].buttons[0].args[1]['transition']['duration'] = transition_duration
+    except Exception:
+        pass
+
+    html_bytes = fig_anim.to_html(
+        full_html=True,
+        include_plotlyjs='cdn',
+        config={'displaylogo': False, 'responsive': True}
+    ).encode('utf-8')
+
+    return fig_anim, html_bytes
 
 # ====================== SESSION STATE ======================
 if "logged_in" not in st.session_state:
