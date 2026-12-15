@@ -2108,11 +2108,11 @@ else:
                     img_bytes = generate_summary_image(filtered_df, from_date, to_date, st.session_state.user_name, filter_label)
                     st.download_button("⬇️ Download PNG Snapshot", data=img_bytes, file_name=f"DRISHTI_Snapshot_{pd.Timestamp.now().strftime('%d%b%Y_%H%M')}.png", mime="image/png", use_container_width=True)
             with col_btn4:
-                if st.button("📑 Prepare PPTX Deck", use_container_width=True, key="prep_pptx"):
-                    st.session_state["ready_pptx"] = True
-                if st.session_state.get("ready_pptx"):
-                    pptx_bytes = generate_executive_summary_pptx(filtered_df, from_date, to_date, st.session_state.user_name)
-                    st.download_button("⬇️ Download PPTX Deck", data=pptx_bytes, file_name=f"DRISHTI_Executive_Summary_{pd.Timestamp.now().strftime('%d%b%Y_%H%M')}.pptx", mime="application/vnd.openxmlformats-officedocument.presentationml.presentation", use_container_width=True)
+        if st.button("📑 Prepare PPTX Deck", use_container_width=True, key="prep_pptx"):
+            st.session_state["ready_pptx"] = True
+        if st.session_state.get("ready_pptx"):
+            pptx_bytes = generate_executive_summary_pptx(filtered_df, from_date, to_date, st.session_state.user_name)
+            st.download_button("⬇️ Download PPTX Deck", data=pptx_bytes, file_name=f"DRISHTI_Executive_Summary_{pd.Timestamp.now().strftime('%d%b%Y_%H%M')}.pptx", mime="application/vnd.openxmlformats-officedocument.presentationml.presentation", use_container_width=True)
 
     # ====================== SIMPLIFIED REPEATED CASES TAB ======================
     with tab_recurrence:
