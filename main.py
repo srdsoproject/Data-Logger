@@ -2089,24 +2089,24 @@ else:
                     st.download_button("⬇️ Download Excel Report", data=output.getvalue(), file_name=f"DRISHTI_Report_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
 
            with col_btn3:
-                if st.button("🖼️ Prepare PNG Snapshot", use_container_width=True, key="prep_png"):
-                    st.session_state["ready_png"] = True
-                if st.session_state.get("ready_png"):
-                    active_parts = []
-                    if selected_stations:
-                        active_parts.append(f"Station: {', '.join(selected_stations[:3])}")
-                    if selected_categories:
-                        active_parts.append(f"Dept: {', '.join(selected_categories[:3])}")
-                    if selected_errors:
-                        active_parts.append(f"Error: {', '.join(selected_errors[:2])}")
-                    if selected_jurisdictions:
-                        active_parts.append(f"Jurisdiction: {', '.join(selected_jurisdictions[:2])}")
-                    if st.session_state.map_selected_station:
-                        active_parts.append(f"Map Station: {st.session_state.map_selected_station}")
-                    filter_label = " | ".join(active_parts) if active_parts else "All Stations & Departments"
+        if st.button("🖼️ Prepare PNG Snapshot", use_container_width=True, key="prep_png"):
+            st.session_state["ready_png"] = True
+        if st.session_state.get("ready_png"):
+            active_parts = []
+            if selected_stations:
+                active_parts.append(f"Station: {', '.join(selected_stations[:3])}")
+            if selected_categories:
+                active_parts.append(f"Dept: {', '.join(selected_categories[:3])}")
+            if selected_errors:
+                active_parts.append(f"Error: {', '.join(selected_errors[:2])}")
+            if selected_jurisdictions:
+                active_parts.append(f"Jurisdiction: {', '.join(selected_jurisdictions[:2])}")
+            if st.session_state.map_selected_station:
+                active_parts.append(f"Map Station: {st.session_state.map_selected_station}")
+            filter_label = " | ".join(active_parts) if active_parts else "All Stations & Departments"
 
-                    img_bytes = generate_summary_image(filtered_df, from_date, to_date, st.session_state.user_name, filter_label)
-                    st.download_button("⬇️ Download PNG Snapshot", data=img_bytes, file_name=f"DRISHTI_Snapshot_{pd.Timestamp.now().strftime('%d%b%Y_%H%M')}.png", mime="image/png", use_container_width=True)
+            img_bytes = generate_summary_image(filtered_df, from_date, to_date, st.session_state.user_name, filter_label)
+            st.download_button("⬇️ Download PNG Snapshot", data=img_bytes, file_name=f"DRISHTI_Snapshot_{pd.Timestamp.now().strftime('%d%b%Y_%H%M')}.png", mime="image/png", use_container_width=True)
             with col_btn4:
         if st.button("📑 Prepare PPTX Deck", use_container_width=True, key="prep_pptx"):
             st.session_state["ready_pptx"] = True
