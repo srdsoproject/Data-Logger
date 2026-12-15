@@ -560,7 +560,7 @@ def get_jurisdiction(station, department):
     return "Unclassified"
 
 def assign_jurisdiction_fast(df):
-    """Vectorized unique-pair mapping instead of row-by-row apply (10x-30x faster)."""
+    """Vectorized unique-pair mapping instead of row-by-row apply for fast loading."""
     if 'STATION' not in df.columns or 'DEPARTMENT' not in df.columns:
         return pd.Series("Unclassified", index=df.index)
     pairs = df[['STATION', 'DEPARTMENT']].drop_duplicates()
@@ -1409,7 +1409,7 @@ def build_seasonality_data(df, group_col=None):
 
 @st.cache_data(ttl=600, show_spinner=False)
 def prepare_recurrence_data(df, match_mode, min_occ, rapid_window, include_blanks):
-    """Cached recurrence computation so UI interactions are instantaneous."""
+    """Cached recurrence computation so UI interactions are fast."""
     rec_base = df.dropna(subset=['DATE']).copy()
     if rec_base.empty:
         return rec_base, pd.DataFrame(), None, False
@@ -1531,6 +1531,7 @@ def prepare_recurrence_data(df, match_mode, min_occ, rapid_window, include_blank
     rec_summary['Latest_Reported'] = rec_summary['Latest_Reported'].dt.strftime('%d %b %Y')
 
     return rec_base, rec_summary, time_col, has_time_data
+
 @st.cache_data(ttl=600, show_spinner=False)
 def build_station_animation_fig(df, top_n_anim, frame_duration, transition_duration):
     """Builds and caches the animated monthly bar chart + HTML export."""
@@ -1643,7 +1644,6 @@ def load_data_from_gsheet():
             df['YEAR_MONTH'] = df['DATE'].dt.to_period('M').astype(str)
         df['JURISDICTION'] = assign_jurisdiction_fast(df)
 
-        # Pre-compute lowercase search blob once to make live search instantaneous
         search_cols = [c for c in ['STATION', 'DL FAULT MESSAGE', 'REMARKS GIVEN BY S&T', 'ERROR MAIN CATEGORY', 'JURISDICTION'] if c in df.columns]
         if search_cols:
             df['_SEARCH_BLOB'] = df[search_cols].fillna('').astype(str).agg(' | '.join, axis=1).str.lower()
@@ -1664,7 +1664,6 @@ def refresh_data():
 if not st.session_state.logged_in:
     login_page()
 else:
-    # Clean, high-contrast, glare-free header banner (no background watermark illusion)
     st.markdown(f"""
     <div class="header-card">
         <div class="header-left">
@@ -1732,7 +1731,7 @@ else:
             key="global_search"
         )
 
-    # Fast boolean mask filtering (avoids copying intermediate dataframes multiple times)
+    # Fast boolean mask filtering
     mask_base = pd.Series(True, index=df_original.index)
     if selected_stations and 'STATION' in df_original.columns:
         mask_base &= df_original['STATION'].isin(selected_stations)
@@ -1808,14 +1807,14 @@ else:
             if not filtered_df.empty and 'STATION' in filtered_df.columns:
                 top15 = filtered_df['STATION'].value_counts().nlargest(15).reset_index()
                 top15.columns = ['STATION', 'Cases']
-                fig = px.bar(top15, x='STATION', y='Cases', text='Cases', color='Cases', color_continuous_scale='Blues')
-                fig.update_layout(height=460, xaxis_tickangle=45, paper_bgcolor='#FFFFFF', plot_bgcolor='#FFFFFF', font=dict(color='#102A43', size=14))
+                fig = px.bar(top15, x='STATION', y='Cases', text='Cases', color='Cases', color_continuous_scale='RdYlGn_r')
+                fig.update_layout(height=480, xaxis_tickangle=45, paper_bgcolor='#FFFFFF', plot_bgcolor='#FFFFFF', font=dict(color='#102A43', size=14))
                 st.plotly_chart(fig, use_container_width=True)
         with col_g2:
             st.markdown('<p class="section-header">Station Summary</p>', unsafe_allow_html=True)
             if not filtered_df.empty and 'STATION' in filtered_df.columns:
                 summary = filtered_df.groupby('STATION').size().reset_index(name='Cases').sort_values('Cases', ascending=False)
-                st.dataframe(summary.style.format({"Cases": "{:,}"}).background_gradient(subset=['Cases'], cmap='Blues'), use_container_width=True, hide_index=True, height=460)
+                st.dataframe(summary.style.format({"Cases": "{:,}"}).background_gradient(subset=['Cases'], cmap='YlOrRd'), use_container_width=True, hide_index=True, height=480)
 
         st.markdown("---")
         st.markdown('<p class="section-header">📊 Distribution Charts</p>', unsafe_allow_html=True)
@@ -1947,6 +1946,42 @@ else:
                     csv = wide_table.to_csv(index=False).encode('utf-8')
                     st.download_button("⬇️ Download Matrix (CSV)", data=csv, file_name=f"DRISHTI_Monthly_Matrix_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.csv", mime="text/csv")
 
+        # ====================== ANIMATED TIME SERIES ======================
+        st.markdown("---")
+        st.markdown('<p class="section-header">🎬 Animated Monthly Cases by Station (Highest → Lowest every month)</p>', unsafe_allow_html=True)
+
+        if filtered_df.empty or 'STATION' not in filtered_df.columns or 'DATE' not in filtered_df.columns:
+            st.warning("Not enough data for animation.")
+        else:
+            col_anim1, col_anim2 = st.columns([2, 2])
+            with col_anim1:
+                top_n_anim = st.slider("Show Top N stations", 5, 25, 12, key="anim_topn")
+            with col_anim2:
+                anim_speed = st.select_slider("Animation Speed", options=["Very Slow", "Slow", "Normal", "Fast"], value="Slow", key="anim_speed")
+
+            speed_map = {"Very Slow": 1800, "Slow": 1400, "Normal": 1000, "Fast": 700}
+            frame_duration = speed_map[anim_speed]
+            transition_duration = int(frame_duration * 0.55)
+
+            fig_anim, html_bytes = build_station_animation_fig(filtered_df, top_n_anim, frame_duration, transition_duration)
+
+            if fig_anim is None:
+                st.info("No data available for animation.")
+            else:
+                st.plotly_chart(fig_anim, use_container_width=True, config={'displaylogo': False})
+                st.caption(f"Current speed: **{anim_speed}** • Bars re-ordered Highest → Lowest every month")
+
+                col_dl1, col_dl2, col_dl3 = st.columns([1, 2, 1])
+                with col_dl2:
+                    st.download_button(
+                        label="⬇️ Download Animation (Interactive HTML)",
+                        data=html_bytes,
+                        file_name=f"DRISHTI_Animation_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.html",
+                        mime="text/html",
+                        type="primary",
+                        use_container_width=True
+                    )
+
         # ====================== SUMMARY TABLES & DETAILED RECORDS ======================
         st.markdown("---")
         col_s1, col_s2, col_s3 = st.columns(3)
@@ -1975,7 +2010,7 @@ else:
             cols = [c for c in preferred_order if c in display_df.columns] + [c for c in display_df.columns if c not in preferred_order]
             st.dataframe(display_df[cols], use_container_width=True, hide_index=True)
 
-            # On-demand Report Exports (generated only on click so dashboard never lags)
+            # On-demand Report Exports (cached for speed)
             st.markdown("---")
             st.markdown('<p class="section-header">📥 Export Reports (On-Demand)</p>', unsafe_allow_html=True)
             col_btn1, col_btn2, col_btn3, col_btn4 = st.columns(4)
@@ -2026,7 +2061,7 @@ else:
         st.markdown("""
         <div class="simple-guide-box">
             <b>How this page works (in simple terms):</b><br>
-            • We automatically group identical faults so you can immediately see <b>which problems keep happening again</b>.<br>
+            • Identical faults are grouped automatically so you can quickly see <b>which problems keep happening again</b>.<br>
             • <b>Step 1:</b> Check the summary numbers below &nbsp;→&nbsp; <b>Step 2:</b> Review the Top Repeated Faults table &nbsp;→&nbsp; <b>Step 3:</b> Select any fault from the dropdown to see every date &amp; time it occurred.
         </div>
         """, unsafe_allow_html=True)
@@ -2034,7 +2069,6 @@ else:
         if filtered_df.empty or 'DATE' not in filtered_df.columns:
             st.warning("No dated records available under the current filters.")
         else:
-            # Simple, plain-English controls
             rc1, rc2, rc3, rc4 = st.columns([2.4, 1.3, 1.3, 1.2])
             with rc1:
                 match_mode = st.selectbox(
@@ -2079,18 +2113,15 @@ else:
             else:
                 total_filtered = len(rec_base)
                 total_rec_cases = int((rec_base['CASE_TYPE'] == "Repeated").sum())
-                total_oneoff_cases = int((rec_base['CASE_TYPE'] == "One-Time").sum())
                 unique_rec_groups = len(rec_summary) if not rec_summary.empty else 0
                 quick_repeat_cases = int(rec_base[rec_base['IS_RECURRING']]['IS_RAPID_REPEAT'].sum())
 
-                # 4 Clear, Plain-English Metrics
                 k1, k2, k3, k4 = st.columns(4)
                 k1.metric("Total Cases Checked", f"{total_filtered:,}")
                 k2.metric("🔁 Repeated Cases", f"{total_rec_cases:,}", delta=f"{(total_rec_cases/total_filtered*100):.0f}% of total" if total_filtered else "0%")
                 k3.metric("Unique Repeated Faults", f"{unique_rec_groups:,}")
                 k4.metric(f"⚡ Quick Repeats (≤{rapid_window}d)", f"{quick_repeat_cases:,}")
 
-                # Plain-English Takeaway Sentence
                 if not rec_summary.empty:
                     top_row = rec_summary.iloc[0]
                     st.info(
@@ -2102,9 +2133,8 @@ else:
                 st.markdown("---")
 
                 if rec_summary.empty:
-                    st.success(f"Good news! No faults repeated {min_occ} or more times under the current filters.")
+                    st.success(f"No faults repeated {min_occ} or more times under the current filters.")
                 else:
-                    # Step 2: Clean Summary Table
                     st.markdown('<p class="section-header">1️⃣ Top Repeated Faults (Sorted by Most Frequent)</p>', unsafe_allow_html=True)
                     display_cols = [c for c in rec_summary.columns if c != 'EVENT_KEY']
                     st.dataframe(
@@ -2113,13 +2143,12 @@ else:
                             'Avg_Gap_Days': '{:.1f}',
                             'Shortest_Gap_Hrs': '{:.1f}',
                             'Quick_Repeats': '{:,}',
-                        }).background_gradient(subset=['Times_Repeated'], cmap='OrRd'),
+                        }).background_gradient(subset=['Times_Repeated'], cmap='YlOrRd'),
                         use_container_width=True,
                         hide_index=True,
                         height=360
                     )
 
-                    # Step 3: Simple Drill-Down Inspector
                     st.markdown('<p class="section-header">2️⃣ Inspect a Specific Repeated Fault (Date & Time History)</p>', unsafe_allow_html=True)
                     selected_event_key = st.selectbox(
                         "Choose a repeated fault from the list above to see every occurrence:",
@@ -2140,7 +2169,7 @@ else:
                                 for h in drill_df['HOURS_SINCE_PREV']
                             ],
                             textposition='top center',
-                            marker=dict(size=12, color=['#C62828' if r else '#134074' for r in drill_df['IS_RAPID_REPEAT']]),
+                            marker=dict(size=12, color=['#C62828' if r else '#0277BD' for r in drill_df['IS_RAPID_REPEAT']]),
                             line=dict(color='#627D98', width=2.5),
                             hovertemplate="<b>Date/Time:</b> %{x|%d %b %Y %H:%M}<br><b>Occurrence #:</b> %{y}<extra></extra>"
                         ))
@@ -2167,7 +2196,6 @@ else:
                         dcols = [c for c in pref if c in drill_show.columns]
                         st.dataframe(drill_show[dcols], use_container_width=True, hide_index=True, height=360)
 
-                # Step 4: Clean Monthly Trend & Complete Case Log
                 st.markdown("---")
                 st.markdown('<p class="section-header">3️⃣ Monthly Trend & All Records</p>', unsafe_allow_html=True)
 
@@ -2188,8 +2216,8 @@ else:
                             monthly_trend[col_name] = 0
 
                     fig_per = go.Figure()
-                    fig_per.add_trace(go.Bar(x=monthly_trend['MONTH_LBL'], y=monthly_trend['Repeated'], name='Repeated Cases', marker_color='#D97706'))
-                    fig_per.add_trace(go.Bar(x=monthly_trend['MONTH_LBL'], y=monthly_trend['One-Time'], name='One-Time Cases', marker_color='#2B6CB0'))
+                    fig_per.add_trace(go.Bar(x=monthly_trend['MONTH_LBL'], y=monthly_trend['Repeated'], name='Repeated Cases', marker_color='#d84315'))
+                    fig_per.add_trace(go.Bar(x=monthly_trend['MONTH_LBL'], y=monthly_trend['One-Time'], name='One-Time Cases', marker_color='#81d4fa'))
                     fig_per.update_layout(
                         barmode='stack',
                         title="Repeated vs One-Time Cases Each Month",
@@ -2216,7 +2244,6 @@ else:
                     pref_log = ['Status', 'Total Repeats', 'Date', 'Time', 'STATION', 'DEPARTMENT', 'ERROR MAIN CATEGORY', 'DL FAULT MESSAGE', 'REMARKS GIVEN BY S&T']
                     st.dataframe(log_disp[[c for c in pref_log if c in log_disp.columns]], use_container_width=True, hide_index=True, height=380)
 
-                # Excel Download Button
                 st.markdown("")
                 rec_out = BytesIO()
                 with pd.ExcelWriter(rec_out, engine='xlsxwriter') as writer:
@@ -2277,9 +2304,9 @@ else:
             upper = [y + m for y, m in zip(anchor_y, margins)]
             lower = [max(0.0, y - m) for y, m in zip(anchor_y, margins)]
             fig_fc = go.Figure()
-            fig_fc.add_trace(go.Scatter(x=list(anchor_x) + list(anchor_x)[::-1], y=upper + lower[::-1], fill='toself', fillcolor='rgba(19, 64, 116, 0.14)', line=dict(color='rgba(0,0,0,0)'), hoverinfo='skip', name='95% confidence'))
-            fig_fc.add_trace(go.Scatter(x=hist.index, y=hist.values, mode='lines+markers', name='Actual', line=dict(color='#134074', width=3), marker=dict(size=8)))
-            fig_fc.add_trace(go.Scatter(x=anchor_x, y=anchor_y, mode='lines+markers+text', name='Forecast', line=dict(color='#D97706', width=3, dash='dash'), marker=dict(size=10), text=[""] + [f"{int(v):,}" for v in fc.values], textposition='top center'))
+            fig_fc.add_trace(go.Scatter(x=list(anchor_x) + list(anchor_x)[::-1], y=upper + lower[::-1], fill='toself', fillcolor='rgba(2, 136, 209, 0.18)', line=dict(color='rgba(0,0,0,0)'), hoverinfo='skip', name='95% confidence'))
+            fig_fc.add_trace(go.Scatter(x=hist.index, y=hist.values, mode='lines+markers', name='Actual', line=dict(color='#0277bd', width=3), marker=dict(size=8)))
+            fig_fc.add_trace(go.Scatter(x=anchor_x, y=anchor_y, mode='lines+markers+text', name='Forecast', line=dict(color='#0288d1', width=3, dash='dash'), marker=dict(size=10), text=[""] + [f"{int(v):,}" for v in fc.values], textposition='top center'))
             fig_fc.update_layout(height=460, hovermode='x unified', xaxis_title="Month", yaxis_title="Monthly Cases", legend=dict(orientation='h', y=1.12), paper_bgcolor='#FFFFFF', plot_bgcolor='#FFFFFF', font=dict(color='#102A43', size=14))
             st.plotly_chart(fig_fc, use_container_width=True)
 
@@ -2303,7 +2330,7 @@ else:
                     st.info("Not enough history for group-wise forecast.")
                 else:
                     num_cols = [c for c in group_table.columns if c not in (gcol, "Model")]
-                    st.dataframe(group_table.style.format({c: "{:,}" for c in num_cols}).background_gradient(subset=["Forecast total"], cmap='OrRd'), use_container_width=True, hide_index=True)
+                    st.dataframe(group_table.style.format({c: "{:,}" for c in num_cols}).background_gradient(subset=["Forecast total"], cmap='YlOrRd'), use_container_width=True, hide_index=True)
 
         # Risk Score
         st.markdown("---")
@@ -2410,7 +2437,7 @@ else:
             st.subheader("Station Summary")
             if not filtered_df.empty and 'STATION' in filtered_df.columns:
                 summary = filtered_df.groupby('STATION').size().reset_index(name='Cases').sort_values('Cases', ascending=False)
-                st.dataframe(summary.style.format({"Cases": "{:,}"}).background_gradient(subset=['Cases'], cmap='Blues'), use_container_width=True, hide_index=True)
+                st.dataframe(summary.style.format({"Cases": "{:,}"}).background_gradient(subset=['Cases'], cmap='YlOrRd'), use_container_width=True, hide_index=True)
             st.markdown("---")
             st.subheader("Jurisdiction Summary")
             if not jur_sum.empty:
